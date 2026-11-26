@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { ManagementAdvancedTemplate } from '@domain/time-records/models/management-template.model';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { apiErrorMessage } from '@presentation/shared/error-message';
 import { queryKeys } from '@presentation/shared/query-keys';
 import { upsertTemplate } from '../drafts/template-rules';
@@ -11,7 +11,7 @@ import { upsertTemplate } from '../drafts/template-rules';
  * (`markSelectedTemplate(false)` y `deleteSelectedTemplate` de Angular). Mantienen la caché `['templates']`.
  */
 export function useTemplateActions() {
-  const { templates } = useContainer();
+  const templates = useDependency('templates');
   const queryClient = useQueryClient();
 
   const markPending = useMutation({

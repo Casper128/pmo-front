@@ -1,19 +1,33 @@
 import { useQuery } from '@tanstack/react-query';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { clientesQueryOptions, managementOptionsQueryOptions } from './select-options-queries';
 
 const NO_CLIENTES: string[] = [];
 
+export function clienteSelectOptions(clientes: readonly string[], current: string) {
+  const values = new Set(clientes.filter(Boolean));
+  if (current) values.add(current);
+  return [
+    { value: '', label: 'Seleccione un cliente' },
+    ...Array.from(values, (value) => ({ value, label: value })),
+  ];
+}
+
 /** Clientes disponibles (`[]` mientras cargan o si la consulta falla, como Angular). */
 export function useClientes() {
-  const { loadSelectOptions } = useContainer();
+  const loadSelectOptions = useDependency('loadSelectOptions');
   const query = useQuery(clientesQueryOptions(loadSelectOptions));
-  return { clientes: query.data ?? NO_CLIENTES, loading: query.isPending };
+  return {
+    clientes: query.data ?? NO_CLIENTES,
+    loading: query.isFetching && query.data === undefined,
+    error: query.isError,
+    reload: query.refetch,
+  };
 }
 
 /** Gestiones del cliente+proyecto; sin cliente no consulta. */
 export function useManagementOptions(cliente: string, proyecto: string) {
-  const { loadSelectOptions } = useContainer();
+  const loadSelectOptions = useDependency('loadSelectOptions');
   return useQuery({
     ...managementOptionsQueryOptions(loadSelectOptions, cliente, proyecto),
     enabled: !!cliente,

@@ -49,13 +49,11 @@ function AreaGradient({ id, color }: { readonly id: string; readonly color: stri
   );
 }
 
-/** Horas por día de todo el rango (área con degradado), incluidos los días sin reportes, y la meta diaria. */
+/** Horas por día de todo el rango, incluidos los días sin reportes, y la meta diaria. */
 export function DailyHoursChart({ data, goal }: { readonly data: readonly DashboardDailyPoint[]; readonly goal?: number }) {
-  const gid = gradientId(useId());
   return (
     <ChartContainer config={hoursConfig} className="aspect-auto h-64 w-full" aria-label="Horas reportadas por día del periodo">
-      <AreaChart accessibilityLayer data={[...data]} margin={{ left: 0, right: 8, top: 8 }}>
-        <AreaGradient id={gid} color="var(--color-hours)" />
+      <BarChart accessibilityLayer data={[...data]} margin={{ left: 0, right: 8, top: 8 }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="shortLabel" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
         <YAxis
@@ -85,8 +83,27 @@ export function DailyHoursChart({ data, goal }: { readonly data: readonly Dashbo
             label={{ value: `Meta ${formatHours(goal)} h`, position: 'insideTopRight', fill: 'var(--muted-foreground)', fontSize: 11 }}
           />
         ) : null}
-        <Area isAnimationActive={false} type="monotone" dataKey="hours" stroke="var(--color-hours)" strokeWidth={2} fill={`url(#${gid})`} dot={false} />
-      </AreaChart>
+        <Bar isAnimationActive={false} dataKey="hours" fill="var(--color-hours)" radius={[3, 3, 0, 0]} maxBarSize={36} />
+      </BarChart>
+    </ChartContainer>
+  );
+}
+
+/** Barras diarias compactas para el indicador de horas reportadas. */
+export function HoursMiniBarChart({
+  data,
+  label,
+}: {
+  readonly data: readonly Pick<TrendPoint, 'label' | 'hours'>[];
+  readonly label: string;
+}) {
+  return (
+    <ChartContainer config={hoursConfig} className="aspect-auto h-10 w-full" aria-label={label}>
+      <BarChart accessibilityLayer data={[...data]} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
+        <XAxis dataKey="label" hide />
+        <ChartTooltip content={<ChartTooltipContent formatter={(value) => hoursTooltip(value)} />} />
+        <Bar isAnimationActive={false} dataKey="hours" fill="var(--color-hours)" radius={[2, 2, 0, 0]} maxBarSize={12} />
+      </BarChart>
     </ChartContainer>
   );
 }

@@ -31,7 +31,7 @@ export default defineConfig([
     // Compensa las opciones de tsconfig desactivadas para poder copiar src/domain sin cambios
     // (verbatimModuleSyntax, erasableSyntaxOnly y noUnusedLocals en clases): se exigen fuera del dominio.
     files: ['**/*.{ts,tsx}'],
-    ignores: ['src/domain/**'],
+    ignores: ['src/domain/**', 'tests/domain/**'],
     rules: {
       // Cubre también los miembros `private` de TypeScript (la regla base solo cubre `#private`);
       // equivale a lo que noUnusedLocals detectaría en clases, sin activarlo para src/domain.
@@ -80,7 +80,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['scripts/**/*.mjs', 'eslint.config.js'],
+    files: ['scripts/**/*.mjs', 'tests/scripts/**/*.mjs', 'eslint.config.js'],
     extends: [js.configs.recommended],
     languageOptions: { ecmaVersion: 2023, globals: globals.node },
   },

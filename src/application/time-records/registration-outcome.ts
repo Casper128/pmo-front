@@ -37,9 +37,10 @@ function extractIdentifier(response: TimeRecordRegistrationResponse | null): str
 }
 
 function isSuccessful(response: TimeRecordRegistrationResponse | null): boolean {
+  if (typeof response?.status === 'number' && response.status >= 400) return false;
   return (
     response?.status === 200 ||
-    (typeof response?.mensaje === 'string' && response.mensaje.toLowerCase().includes('registrado'))
+    (typeof response?.mensaje === 'string' && /\bregistrado\b/i.test(response.mensaje) && !/\bno\s+(?:fue\s+)?registrado\b/i.test(response.mensaje))
   );
 }
 

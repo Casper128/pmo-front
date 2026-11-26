@@ -22,7 +22,7 @@ import {
 import { Field, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { AppSelect, type AppSelectOption } from '@presentation/shared/components/app-select';
 import { DatePicker } from '@presentation/shared/components/date-picker';
 import { TimeInput } from '@presentation/shared/components/time-input';
@@ -30,7 +30,7 @@ import { queryKeys } from '@presentation/shared/query-keys';
 import { recordErrors } from '../drafts/draft-records';
 import { payloadFields } from '../drafts/template-rules';
 import { useParameterOptions } from '../hooks/use-parameter-options';
-import { useClientes, useManagementOptions } from '../hooks/use-select-options';
+import { clienteSelectOptions, useClientes, useManagementOptions } from '../hooks/use-select-options';
 
 /**
  * Esquema del formulario de edición. Las reglas no se duplican: `superRefine` delega en el dominio
@@ -61,7 +61,8 @@ function recordSchemaFor(domain: TimeRecordDomainService) {
 
 /** Vista de solo lectura de los campos avanzados que se enviarán con la plantilla de la gestión. */
 function PayloadPreview({ record }: { readonly record: TimeRecord }) {
-  const { templates, apiBodyBuilder } = useContainer();
+  const templates = useDependency('templates');
+  const apiBodyBuilder = useDependency('apiBodyBuilder');
   const gestionId = (record.gestionId || record.solicitud || '').trim();
   const template = useQuery({
     queryKey: queryKeys.templates.detail(gestionId),
@@ -123,8 +124,8 @@ interface EditRecordFormProps {
 }
 
 function EditRecordForm({ record, onSave, onCancel }: EditRecordFormProps) {
-  const { domainService: domain } = useContainer();
-  const { clientes } = useClientes();
+  const domain = useDependency('domainService');
+  const { clientes, loading: clientsLoading, error: clientsError, reload: reloadClientes } = useClientes();
   const tipoHoraOptions = useParameterOptions('tipoHora');
   const schema = useMemo(() => recordSchemaFor(domain), [domain]);
   const form = useForm<TimeRecord>({
@@ -174,11 +175,7 @@ function EditRecordForm({ record, onSave, onCancel }: EditRecordFormProps) {
     set('horas', domain.calcHoras(name === 'horaIni' ? value : getValues('horaIni'), name === 'horaFin' ? value : getValues('horaFin')) || '0');
   };
 
-  const clienteOptions = useMemo<AppSelectOption[]>(() => {
-    const unique = new Set(clientes.filter(Boolean));
-    if (values.cliente) unique.add(values.cliente);
-    return [{ value: '', label: 'Seleccione un cliente' }, ...[...unique].map((cliente) => ({ value: cliente, label: cliente }))];
-  }, [clientes, values.cliente]);
+  const clienteOptions = useMemo(() => clienteSelectOptions(clientes, values.cliente), [clientes, values.cliente]);
 
   const currentGestion = values.gestionId || values.solicitud;
   const gestionOptions = useMemo<AppSelectOption[]>(() => {
@@ -213,7 +210,13 @@ function EditRecordForm({ record, onSave, onCancel }: EditRecordFormProps) {
               value={values.cliente}
               onValueChange={changeCliente}
               placeholder="Seleccione un cliente"
+              loading={clientsLoading}
             />
+            {clientsError ? (
+              <Button type="button" variant="link" className="self-start px-0" onClick={() => void reloadClientes()}>
+                Reintentar carga de clientes
+              </Button>
+            ) : null}
           </Field>
           <Field>
             <FieldLabel htmlFor="edit-gestion">Gestión Demanda</FieldLabel>

@@ -22,6 +22,7 @@ const aliases = [
   ['@presentation/', 'presentation/'],
   ['@env/', 'config/'],
   ['@/', ''],
+  ['@test/', '../tests/support/'],
 ];
 
 const toPosix = (path) => path.split(sep).join('/');

@@ -13,14 +13,14 @@ import {
 import { Button } from '@/shared/ui/button';
 import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { apiErrorMessage } from '@presentation/shared/error-message';
 import { useAuth } from '@presentation/shared/hooks/use-auth';
 import type { ReportRow } from './report-list';
 import { useReportMutations } from './use-report-mutations';
 
 function DeleteForm({ row, today, onClose }: { readonly row: ReportRow; readonly today: string; readonly onClose: () => void }) {
-  const { parameters } = useContainer();
+  const parameters = useDependency('parameters');
   const { user } = useAuth();
   const { remove, technicalRemove, requestRemoval } = useReportMutations();
   const [technicalKey, setTechnicalKey] = useState('');

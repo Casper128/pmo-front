@@ -98,3 +98,13 @@ export const DASHBOARD_BILLING_LABELS: Record<HourBillingCategory, string> = {
   factory: 'Fábrica',
   non_billable: 'No facturable',
 };
+
+export interface DashboardMonthActivity {
+  readonly month: string;
+  readonly hours: number;
+  readonly labor: DashboardBreakdownItem;
+  readonly factory: DashboardBreakdownItem;
+  readonly other: DashboardBreakdownItem;
+  readonly count: number;
+  readonly activeDays: number;
+}

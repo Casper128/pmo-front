@@ -5,21 +5,16 @@ import { Button } from '@/shared/ui/button';
 import { FieldLabel } from '@/shared/ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { AppSelect, type AppSelectOption } from '@presentation/shared/components/app-select';
-import { useManagementOptions } from '../hooks/use-select-options';
-import { usePreview } from './preview-context';
+import { clienteSelectOptions, useManagementOptions } from '../hooks/use-select-options';
+import type { PreviewFields } from './preview-fields';
 
 export interface RecordFieldProps {
   readonly record: TimeRecord;
   readonly index: number;
+  readonly fields: PreviewFields;
   /** Con etiqueta visible (tarjetas); en la tabla el nombre accesible viene de `aria-label`. */
   readonly labelled?: boolean;
 }
-
-const withCurrentValue = (values: readonly string[], currentValue: string): string[] => {
-  const unique = new Set(values.filter(Boolean));
-  if (currentValue) unique.add(currentValue);
-  return [...unique];
-};
 
 function FieldShell({
   labelled,
@@ -40,13 +35,10 @@ function FieldShell({
   );
 }
 
-export function ClienteSelect({ record, index, labelled }: RecordFieldProps) {
-  const { clientes, locked, onClienteChange } = usePreview();
+export function ClienteSelect({ record, index, labelled, fields }: RecordFieldProps) {
+  const { clientes, clientsLoading, locked, onClienteChange } = fields;
   const options = useMemo<AppSelectOption[]>(
-    () => [
-      { value: '', label: 'Seleccione un cliente' },
-      ...withCurrentValue(clientes, record.cliente).map((cliente) => ({ value: cliente, label: cliente })),
-    ],
+    () => clienteSelectOptions(clientes, record.cliente),
     [clientes, record.cliente],
   );
   const id = `cliente-${index}`;
@@ -59,6 +51,7 @@ export function ClienteSelect({ record, index, labelled }: RecordFieldProps) {
         value={record.cliente}
         onValueChange={(cliente) => onClienteChange(index, cliente)}
         placeholder="Seleccione un cliente"
+        loading={clientsLoading}
         searchPlaceholder="Buscar cliente..."
         searchThreshold={0}
         disabled={locked}
@@ -67,8 +60,8 @@ export function ClienteSelect({ record, index, labelled }: RecordFieldProps) {
   );
 }
 
-export function GestionSelect({ record, index, labelled }: RecordFieldProps) {
-  const { locked, onGestionChange } = usePreview();
+export function GestionSelect({ record, index, labelled, fields }: RecordFieldProps) {
+  const { locked, onGestionChange } = fields;
   const { data, isPending } = useManagementOptions(record.cliente, record.proyecto);
   const gestiones = data?.options;
   const currentValue = record.gestionId || record.solicitud;
@@ -100,8 +93,8 @@ export function GestionSelect({ record, index, labelled }: RecordFieldProps) {
   );
 }
 
-export function TipoHoraSelect({ record, index, labelled }: RecordFieldProps) {
-  const { tipoHoraOptions, locked, onTipoHoraChange } = usePreview();
+export function TipoHoraSelect({ record, index, labelled, fields }: RecordFieldProps) {
+  const { tipoHoraOptions, locked, onTipoHoraChange } = fields;
   const options = useMemo<AppSelectOption[]>(() => {
     const list = [...tipoHoraOptions];
     if (record.tipoHora && !list.some((option) => option.value === record.tipoHora)) {
@@ -127,8 +120,8 @@ export function TipoHoraSelect({ record, index, labelled }: RecordFieldProps) {
   );
 }
 
-export function RecordActions({ index, compact = false }: { readonly index: number; readonly compact?: boolean }) {
-  const { locked, onDuplicate, onEdit, onDelete } = usePreview();
+export function RecordActions({ index, compact = false, fields }: { readonly index: number; readonly compact?: boolean; readonly fields: PreviewFields }) {
+  const { locked, onDuplicate, onEdit, onDelete } = fields;
   const label = (action: string) => `${action} registro ${index + 1}`;
   const actions = [
     { name: 'Duplicar', icon: Copy, variant: 'outline' as const, run: onDuplicate },

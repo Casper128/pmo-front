@@ -1,92 +1,29 @@
 import { TriangleAlert } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
-import { useContainer } from '@presentation/providers/container-context';
 import { DatePicker } from '@presentation/shared/components/date-picker';
 import { TimeInput } from '@presentation/shared/components/time-input';
 import { formatFechaEsp } from '@presentation/shared/format';
 import { formatHours } from '../dashboard/dashboard-format';
-import { sameDraftRecord } from '../drafts/draft-records';
-import { useDrafts } from '../drafts/drafts-context';
-import { dayLoad, intervalOf, reportToDraft } from './report-draft';
-import type { ReportDay, ReportRow } from './report-list';
-import { useDayLedger } from './use-my-reports';
-import { useWorkdayPolicy } from './use-workday-policy';
+import { useDuplicateReport, type DuplicateTarget } from './use-duplicate-report';
 
-export type DuplicateTarget =
-  | { readonly kind: 'record'; readonly row: ReportRow }
-  | { readonly kind: 'day'; readonly day: ReportDay };
-
-const REPORTAR_PATH = '/registros/importar';
+export type { DuplicateTarget } from './use-duplicate-report';
 
 function DuplicateForm({ target, today, onClose }: { readonly target: DuplicateTarget; readonly today: string; readonly onClose: () => void }) {
-  const { domainService: domain, parameters } = useContainer();
-  const { records, addRecords, sendLocked } = useDrafts();
-  const { ledger } = useDayLedger();
-  const policy = useWorkdayPolicy();
-  const navigate = useNavigate();
-  const isDay = target.kind === 'day';
-  const sourceRows = useMemo(() => (target.kind === 'day' ? target.day.rows : [target.row]), [target]);
-  const [fecha, setFecha] = useState(today);
-  const [horaIni, setHoraIni] = useState(isDay ? '' : target.row.start);
-  const [horaFin, setHoraFin] = useState(isDay ? '' : target.row.end);
-  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
-  /** Bloqueo síncrono: dos clics en el mismo ciclo de render no crean dos veces los borradores. */
-  const submitting = useRef(false);
-
-  const items = useMemo(() => {
-    const defaultTipoHora = parameters.defaultFor('tipoHora');
-    return sourceRows.map((row) => {
-      const draft = reportToDraft(row, domain, defaultTipoHora, isDay ? { fecha } : { fecha, horaIni, horaFin });
-      const interval = intervalOf(draft.horaIni, draft.horaFin);
-      const computableHours = domain.isCountableHour(draft.tipoHora) ? Number(draft.horas || 0) : 0;
-      return {
-        row,
-        draft,
-        computableHours,
-        overlaps: !!fecha && dayLoad(ledger, fecha, { interval, computableHours }).overlaps,
-        alreadyDrafted: records.some((existing) => sameDraftRecord(existing, draft)),
-        noSchedule: !draft.horaIni || !draft.horaFin,
-      };
-    });
-  }, [sourceRows, parameters, domain, isDay, fecha, horaIni, horaFin, ledger, records]);
-
-  const selected = items.filter((item) => !item.alreadyDrafted && !excluded.has(item.row.view.id));
-  const addedHours = selected.reduce((sum, item) => sum + item.computableHours, 0);
-  const targetTotal = fecha ? dayLoad(ledger, fecha, { interval: null, computableHours: addedHours }).totalHours : 0;
-  const expected = fecha ? policy.expectedHoursForDate(fecha) : 0;
-  const exceeds = !!fecha && selected.length > 0 && targetTotal > expected;
-  const overlaps = selected.some((item) => item.overlaps);
-  const sameDayAsSource = isDay && fecha === target.day.dayKey;
-  const missingDate = !fecha;
-  const blocked = sendLocked || missingDate || sameDayAsSource || selected.length === 0;
-  const hasWarnings = overlaps || exceeds;
-
-  const confirm = () => {
-    if (submitting.current || blocked) return;
-    submitting.current = true;
-    if (!addRecords(selected.map((item) => item.draft))) {
-      submitting.current = false;
-      toast.error('Hay un envío en curso: no se agregaron borradores.');
-      return;
-    }
-    toast.success(selected.length === 1 ? 'Registro duplicado en borradores.' : `${selected.length} registros duplicados en borradores.`, {
-      action: { label: 'Ir a Reportar', onClick: () => void navigate(REPORTAR_PATH) },
-    });
-    onClose();
-  };
+  const {
+    isDay, fecha, setFecha, horaIni, setHoraIni, horaFin, setHoraFin, items, excluded, setIncluded,
+    selectedCount, targetTotal, expected, exceeds, overlaps, sameDayAsSource,
+    missingDate, blocked, hasWarnings, sendLocked, confirm,
+  } = useDuplicateReport({ target, today, onClose });
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{isDay ? `Duplicar el ${formatFechaEsp(target.day.dayKey)}` : 'Duplicar registro'}</DialogTitle>
+        <DialogTitle>{target.kind === 'day' ? `Duplicar el ${formatFechaEsp(target.day.dayKey)}` : 'Duplicar registro'}</DialogTitle>
         <DialogDescription>Crea borradores en Reportar con los datos del reporte; no se envían hasta que los registres.</DialogDescription>
       </DialogHeader>
       <div className="flex max-h-[min(60svh,34rem)] min-w-0 flex-col gap-4 overflow-y-auto">
@@ -107,14 +44,7 @@ function DuplicateForm({ target, today, onClose }: { readonly target: DuplicateT
                     className="mt-0.5"
                     disabled={item.alreadyDrafted}
                     checked={checked}
-                    onCheckedChange={(value) =>
-                      setExcluded((current) => {
-                        const next = new Set(current);
-                        if (value === true) next.delete(item.row.view.id);
-                        else next.add(item.row.view.id);
-                        return next;
-                      })
-                    }
+                    onCheckedChange={(value) => setIncluded(item.row.view.id, value === true)}
                   />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex items-baseline justify-between gap-2">
@@ -188,7 +118,7 @@ function DuplicateForm({ target, today, onClose }: { readonly target: DuplicateT
           Cancelar
         </Button>
         <Button type="button" disabled={blocked} onClick={confirm}>
-          {hasWarnings ? 'Crear de todos modos' : selected.length > 1 ? `Crear ${selected.length} borradores` : 'Crear borrador'}
+          {hasWarnings ? 'Crear de todos modos' : selectedCount > 1 ? `Crear ${selectedCount} borradores` : 'Crear borrador'}
         </Button>
       </DialogFooter>
     </>

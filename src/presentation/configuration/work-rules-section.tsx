@@ -1,5 +1,5 @@
 import { Info } from 'lucide-react';
-import { useFormContext } from 'react-hook-form';
+import type { UseFormReturn } from 'react-hook-form';
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
@@ -9,11 +9,14 @@ import { WEEKDAYS, type ConfigurationFormValues } from './configuration-form';
 const hoursInput = { type: 'number', inputMode: 'decimal', min: 0, max: 24, step: 0.5 } as const;
 
 /** Jornada por día, límites de captura y nota sobre auditoría (que ahora se configura en el servidor). */
-export function WorkRulesSection({ disabled }: { readonly disabled: boolean }) {
+export function WorkRulesSection({ disabled, form }: {
+  readonly disabled: boolean;
+  readonly form: Pick<UseFormReturn<ConfigurationFormValues>, 'register' | 'formState'>;
+}) {
   const {
     register,
     formState: { errors },
-  } = useFormContext<ConfigurationFormValues>();
+  } = form;
 
   return (
     <Card>

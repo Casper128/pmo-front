@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/sha
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 import { WorkdayHoursPolicy } from '@domain/time-records/services/workday-hours.policy';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { errorMessage } from '@presentation/shared/error-message';
 import { formatFechaEsp, todayDateValue } from '@presentation/shared/format';
 import { MetricCard } from '@presentation/shared/components/metric-card';
@@ -43,7 +43,8 @@ function ProfileSkeleton() {
 
 /** Perfil del usuario: identidad de la sesión, resumen personal del mes y preferencias. */
 export function ProfilePage() {
-  const { dashboardCalculator: calculator, parameters } = useContainer();
+  const calculator = useDependency('dashboardCalculator');
+  const parameters = useDependency('parameters');
   const { auth, user } = useAuth();
   const { theme, setTheme } = useTheme();
   const reports = useMyReports();

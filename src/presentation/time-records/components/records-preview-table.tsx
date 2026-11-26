@@ -8,11 +8,12 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { OverflowText } from '@presentation/shared/components/overflow-text';
 import { formatFechaEsp } from '@presentation/shared/format';
 import { useMediaQuery } from '@presentation/shared/hooks/use-media-query';
-import { useDrafts } from '../drafts/drafts-context';
+import { useDraftSendStatus } from '../drafts/drafts-context';
+import { useDraftPreview } from '../drafts/use-draft-preview';
 import {
   applyClienteChange,
   applyGestionChange,
@@ -23,7 +24,7 @@ import { rememberGestion, rememberedGestion } from '../drafts/last-management-st
 import { useClientes } from '../hooks/use-select-options';
 import { managementOptionsQueryOptions } from '../hooks/select-options-queries';
 import { useParameterOptions } from '../hooks/use-parameter-options';
-import { PreviewContext, type PreviewContextValue } from './preview-context';
+import type { PreviewFields } from './preview-fields';
 import { ClienteSelect, GestionSelect, RecordActions, RecordExtras, TipoHoraSelect } from './record-fields';
 
 /** Mismo punto de corte que Angular (`xl`): filas en tabla desde 1280 px y tarjetas por debajo. */
@@ -33,16 +34,13 @@ interface PreviewRow {
   readonly record: TimeRecord;
   readonly index: number;
   readonly group: DayGroup;
+  readonly errors: readonly string[];
 }
 
 const features = tableFeatures({});
 const columnHelper = createColumnHelper<typeof features, PreviewRow>();
 
-/**
- * Columnas estables (a nivel de módulo, como exige TanStack Table). Las celdas leen el estado y las
- * acciones del contexto de la vista previa en lugar de capturarlos.
- */
-const columns = columnHelper.columns([
+const previewColumns = (fields: PreviewFields) => columnHelper.columns([
   columnHelper.display({
     id: 'fecha',
     header: 'Fecha',
@@ -65,24 +63,24 @@ const columns = columnHelper.columns([
   columnHelper.display({
     id: 'tipoHora',
     header: 'Tipo hora',
-    cell: ({ row }) => <TipoHoraSelect record={row.original.record} index={row.original.index} />,
+    cell: ({ row }) => <TipoHoraSelect fields={fields} record={row.original.record} index={row.original.index} />,
   }),
   columnHelper.display({
     id: 'cliente',
     header: 'Cliente',
-    cell: ({ row }) => <ClienteSelect record={row.original.record} index={row.original.index} />,
+    cell: ({ row }) => <ClienteSelect fields={fields} record={row.original.record} index={row.original.index} />,
   }),
   columnHelper.display({
     id: 'gestion',
     header: 'Gestión Demanda',
-    cell: ({ row }) => <GestionSelect record={row.original.record} index={row.original.index} />,
+    cell: ({ row }) => <GestionSelect fields={fields} record={row.original.record} index={row.original.index} />,
   }),
   columnHelper.display({
     id: 'acciones',
     header: () => <span className="block text-right">Acciones</span>,
     cell: ({ row }) => (
       <div className="flex justify-end">
-        <RecordActions index={row.original.index} compact />
+        <RecordActions fields={fields} index={row.original.index} compact />
       </div>
     ),
   }),
@@ -139,8 +137,8 @@ function RowErrors({ errors }: { readonly errors: readonly string[] }) {
   );
 }
 
-function WideTable({ rows }: { readonly rows: PreviewRow[] }) {
-  const { domainService: domain } = useContainer();
+function WideTable({ rows, fields }: { readonly rows: PreviewRow[]; readonly fields: PreviewFields }) {
+  const columns = useMemo(() => previewColumns(fields), [fields]);
   const table = useTable({ features, columns, data: rows });
   const tableRows = table.getRowModel().rows;
 
@@ -159,9 +157,8 @@ function WideTable({ rows }: { readonly rows: PreviewRow[] }) {
       </TableHeader>
       <TableBody>
         {tableRows.map((row, position) => {
-          const { record, group } = row.original;
+          const { record, group, errors } = row.original;
           const previous = tableRows[position - 1]?.original.group;
-          const errors = recordErrors(domain, record);
           return (
             <Fragment key={row.id}>
               {previous !== group ? (
@@ -198,8 +195,11 @@ function WideTable({ rows }: { readonly rows: PreviewRow[] }) {
   );
 }
 
-function CardList({ groups }: { readonly groups: readonly DayGroup[] }) {
-  const { domainService: domain } = useContainer();
+function CardList({ groups, errorsByIndex, fields }: {
+  readonly groups: readonly DayGroup[];
+  readonly fields: PreviewFields;
+  readonly errorsByIndex: ReadonlyMap<number, readonly string[]>;
+}) {
   return (
     <div className="flex flex-col gap-3 p-2 sm:p-4">
       {groups.map((group) => (
@@ -207,7 +207,7 @@ function CardList({ groups }: { readonly groups: readonly DayGroup[] }) {
           <DayBand group={group} />
           <ul className="divide-y">
             {group.records.map(({ record, index }) => {
-              const errors = recordErrors(domain, record);
+              const errors = errorsByIndex.get(index) ?? [];
               return (
                 <li key={index} className={`flex flex-col gap-3 p-3 sm:p-4 ${errors.length ? 'bg-destructive/5' : ''}`}>
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -217,14 +217,14 @@ function CardList({ groups }: { readonly groups: readonly DayGroup[] }) {
                         <span className="ml-1.5 font-sans text-primary">{record.horas}h</span>
                       </p>
                     </div>
-                    <RecordActions index={index} />
+                    <RecordActions fields={fields} index={index} />
                   </div>
                   <p className="text-sm break-words">{record.desc}</p>
                   <RecordExtras record={record} />
                   <div className="grid gap-3 sm:grid-cols-3">
-                    <ClienteSelect record={record} index={index} labelled />
-                    <GestionSelect record={record} index={index} labelled />
-                    <TipoHoraSelect record={record} index={index} labelled />
+                    <ClienteSelect fields={fields} record={record} index={index} labelled />
+                    <GestionSelect fields={fields} record={record} index={index} labelled />
+                    <TipoHoraSelect fields={fields} record={record} index={index} labelled />
                   </div>
                   <RowErrors errors={errors} />
                 </li>
@@ -264,19 +264,24 @@ export function RecordsPreviewTable({
   onSendAll,
   onCancelImport,
 }: RecordsPreviewTableProps) {
-  const { domainService: domain, loadSelectOptions } = useContainer();
+  const domain = useDependency('domainService');
+  const loadSelectOptions = useDependency('loadSelectOptions');
   const queryClient = useQueryClient();
-  const { groups, totalGeneral, sendLocked } = useDrafts();
-  const { clientes } = useClientes();
+  const { groups, totalGeneral } = useDraftPreview();
+  const { sendLocked } = useDraftSendStatus();
+  const { clientes, loading: clientsLoading } = useClientes();
   const tipoHoraOptions = useParameterOptions('tipoHora');
   const wide = useMediaQuery(WIDE_QUERY);
 
   const rows = useMemo<PreviewRow[]>(
-    () => groups.flatMap((group) => group.records.map(({ record, index }) => ({ record, index, group }))),
-    [groups],
+    () => groups.flatMap((group) =>
+      group.records.map(({ record, index }) => ({ record, index, group, errors: recordErrors(domain, record) })),
+    ),
+    [domain, groups],
   );
+  const errorsByIndex = useMemo(() => new Map(rows.map(({ index, errors }) => [index, errors])), [rows]);
   const recordCount = rows.length;
-  const recordsToReview = rows.filter(({ record }) => recordErrors(domain, record).length > 0).length;
+  const recordsToReview = rows.filter(({ errors }) => errors.length > 0).length;
   const readyCount = Math.max(0, recordCount - recordsToReview);
 
   /** Registros ya tratados por la autoselección de gestión (un registro con cliente y sin gestión). */
@@ -317,10 +322,11 @@ export function RecordsPreviewTable({
     }
   }, [rows, sendLocked, autoSelectGestion]);
 
-  const context = useMemo<PreviewContextValue>(
+  const fields = useMemo<PreviewFields>(
     () => ({
       locked: sendLocked,
       clientes,
+      clientsLoading,
       tipoHoraOptions,
       onClienteChange: (index, cliente) => {
         const updated = onRecordChange(index, (current) => applyClienteChange(current, cliente));
@@ -337,60 +343,58 @@ export function RecordsPreviewTable({
       onDuplicate: onDuplicateRecord,
       onDelete: onDeleteRecord,
     }),
-    [sendLocked, clientes, tipoHoraOptions, onRecordChange, autoSelectGestion, onEditRecord, onDuplicateRecord, onDeleteRecord],
+    [sendLocked, clientes, clientsLoading, tipoHoraOptions, onRecordChange, autoSelectGestion, onEditRecord, onDuplicateRecord, onDeleteRecord],
   );
 
   return (
-    <PreviewContext.Provider value={context}>
-      <Card className="gap-0 overflow-clip py-0">
-        <CardHeader className="border-b py-4">
-          <CardTitle>Vista previa de registros</CardTitle>
-          <CardDescription>
-            {countLabel(recordCount, 'registro', 'registros')} en {countLabel(groups.length, 'día', 'días')}
-            {groups.length > 1 ? <span className="font-semibold text-primary"> · {totalGeneral.toFixed(1)}h totales</span> : null}
-          </CardDescription>
-          <div className="flex flex-wrap gap-2 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:justify-self-end" role="status" aria-live="polite">
-            <Badge variant="outline" className="border-success/40 text-success">
-              {readyCount} listos
-            </Badge>
-            {recordsToReview > 0 ? <Badge variant="destructive">{recordsToReview} por revisar</Badge> : null}
+    <Card className="gap-0 overflow-clip py-0">
+      <CardHeader className="border-b py-4">
+        <CardTitle>Vista previa de registros</CardTitle>
+        <CardDescription>
+          {countLabel(recordCount, 'registro', 'registros')} en {countLabel(groups.length, 'día', 'días')}
+          {groups.length > 1 ? <span className="font-semibold text-primary"> · {totalGeneral.toFixed(1)}h totales</span> : null}
+        </CardDescription>
+        <div className="flex flex-wrap gap-2 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:justify-self-end" role="status" aria-live="polite">
+          <Badge variant="outline" className="border-success/40 text-success">
+            {readyCount} listos
+          </Badge>
+          {recordsToReview > 0 ? <Badge variant="destructive">{recordsToReview} por revisar</Badge> : null}
+        </div>
+      </CardHeader>
+      <CardContent className="p-0">
+        {wide ? <WideTable rows={rows} fields={fields} /> : <CardList fields={fields} groups={groups} errorsByIndex={errorsByIndex} />}
+        {groups.length > 1 ? (
+          <div className="border-t-2 border-primary/30 bg-primary/5 px-4 py-3 text-right">
+            <span className="text-sm text-muted-foreground">Total general:</span>
+            <span className="ml-2 text-base font-semibold text-primary">
+              {totalGeneral.toFixed(1)}h en {groups.length} días
+            </span>
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {wide ? <WideTable rows={rows} /> : <CardList groups={groups} />}
-          {groups.length > 1 ? (
-            <div className="border-t-2 border-primary/30 bg-primary/5 px-4 py-3 text-right">
-              <span className="text-sm text-muted-foreground">Total general:</span>
-              <span className="ml-2 text-base font-semibold text-primary">
-                {totalGeneral.toFixed(1)}h en {groups.length} días
-              </span>
-            </div>
-          ) : null}
-        </CardContent>
-        <CardFooter data-sticky-footer className="sticky bottom-(--mobile-nav-h) z-10 flex-row-reverse gap-2 border-t bg-card py-3">
-          <Button
-            type="button"
-            className="flex-1 sm:flex-none"
-            disabled={sendLocked || recordsToReview > 0}
-            title={recordsToReview > 0 ? 'Completa los registros por revisar antes de registrar' : 'Registrar todos los tiempos'}
-            onClick={onSendAll}
-          >
-            {sendLocked ? (
-              <>
-                <Loader2 aria-hidden="true" className="animate-spin" />
-                Enviando...
-              </>
-            ) : recordsToReview > 0 ? (
-              `Completa ${countLabel(recordsToReview, 'pendiente', 'pendientes')}`
-            ) : (
-              `Registrar todos (${recordCount})`
-            )}
-          </Button>
-          <Button type="button" variant="outline" disabled={sendLocked} onClick={onCancelImport}>
-            Cancelar
-          </Button>
-        </CardFooter>
-      </Card>
-    </PreviewContext.Provider>
+        ) : null}
+      </CardContent>
+      <CardFooter data-sticky-footer className="sticky bottom-(--mobile-nav-h) z-10 flex-row-reverse gap-2 border-t bg-card py-3">
+        <Button
+          type="button"
+          className="flex-1 sm:flex-none"
+          disabled={sendLocked || recordsToReview > 0}
+          title={recordsToReview > 0 ? 'Completa los registros por revisar antes de registrar' : 'Registrar todos los tiempos'}
+          onClick={onSendAll}
+        >
+          {sendLocked ? (
+            <>
+              <Loader2 aria-hidden="true" className="animate-spin" />
+              Enviando...
+            </>
+          ) : recordsToReview > 0 ? (
+            `Completa ${countLabel(recordsToReview, 'pendiente', 'pendientes')}`
+          ) : (
+            `Registrar todos (${recordCount})`
+          )}
+        </Button>
+        <Button type="button" variant="outline" disabled={sendLocked} onClick={onCancelImport}>
+          Cancelar
+        </Button>
+      </CardFooter>
+    </Card>
   );
 }

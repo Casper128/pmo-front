@@ -1,5 +1,5 @@
 import { useAppParameters } from '@presentation/shared/hooks/use-app-parameters';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { canReviewDeleteRequests } from './permissions';
 
 export interface Permissions {
@@ -12,7 +12,7 @@ export interface Permissions {
 }
 
 export function usePermissions(): Permissions {
-  const { auth } = useContainer();
+  const auth = useDependency('auth');
   const canManage = useAppParameters((parameters) => parameters.canManage());
   const canReview = useAppParameters((parameters) => canReviewDeleteRequests(auth.user(), parameters));
   const loading = useAppParameters((parameters) => parameters.loading());

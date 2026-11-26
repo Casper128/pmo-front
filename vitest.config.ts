@@ -1,16 +1,18 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig, mergeConfig } from 'vitest/config'
 import viteConfig from './vite.config.ts'
 
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    resolve: { alias: { '@test': fileURLToPath(new URL('./tests/support', import.meta.url)) } },
     test: {
       environment: 'jsdom',
       // La TZ en tiempo de ejecución (`useTimezone`) no se aplica en worker_threads; con forks sí.
       pool: 'forks',
       globals: true,
-      setupFiles: ['./src/test/setup.ts'],
-      include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.test.mjs'],
+      setupFiles: ['./tests/support/setup.ts'],
+      include: ['tests/**/*.{test,spec}.{ts,tsx,mjs}'],
       css: false,
       // Valores ficticios: los tests nunca llaman a la API ni a Supabase reales.
       env: {

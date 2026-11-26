@@ -4,12 +4,13 @@ import type {
   TechnicalDeleteBody,
 } from '@application/time-records/ports/time-management.gateway';
 import type { ManagementReport } from '@domain/time-records/models/management-report.model';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { queryKeys } from '@presentation/shared/query-keys';
 
 /** Mutaciones de Reportes: cada una invalida lo que cambia en el servidor (sin edición local de la lista). */
 export function useReportMutations() {
-  const { timeManagement, parameters } = useContainer();
+  const timeManagement = useDependency('timeManagement');
+  const parameters = useDependency('parameters');
   const queryClient = useQueryClient();
   const refreshReports = () => queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
 

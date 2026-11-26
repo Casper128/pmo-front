@@ -5,7 +5,7 @@ import type {
   ManagementAdvancedTemplate,
   ManagementDemandOption,
 } from '@domain/time-records/models/management-template.model';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { errorMessage } from '@presentation/shared/error-message';
 import { queryKeys } from '@presentation/shared/query-keys';
 import { useManagementTemplatesList } from './use-management-templates-list';
@@ -30,7 +30,8 @@ export interface UseManagementTemplatesOptions {
  * configuración es estado de la página, como en Angular.
  */
 export function useManagementTemplates({ defaultProyecto, onError }: UseManagementTemplatesOptions) {
-  const { templates, parameters } = useContainer();
+  const templates = useDependency('templates');
+  const parameters = useDependency('parameters');
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<ManagementAdvancedTemplate | null>(null);
   const [dialogMode, setDialogMode] = useState<'create' | 'edit'>('create');

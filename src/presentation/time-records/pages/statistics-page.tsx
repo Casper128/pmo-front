@@ -2,7 +2,7 @@ import { RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { MetricCard } from '@presentation/shared/components/metric-card';
 import { PageHeader } from '@presentation/shared/components/page-header';
 import { StateMessage } from '@presentation/shared/components/state-message';
@@ -23,7 +23,7 @@ const BREAKDOWNS = [
 
 /** Datos del consultor (F11): horas, registros y % por módulo, actividad, gestión y categoría del periodo filtrado. */
 export function StatisticsPage() {
-  const { dashboardCalculator: calculator } = useContainer();
+  const calculator = useDependency('dashboardCalculator');
   const reports = useMyReports();
   const filters = useDashboardFilters(calculator);
   const rows = reports.data;

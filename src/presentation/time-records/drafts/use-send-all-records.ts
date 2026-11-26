@@ -3,14 +3,13 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { SendRecordLog, SendResult } from '@application/time-records/use-cases/send-all-records.use-case';
 import type { TimeRecord } from '@domain/time-records/models/time-record.model';
-import { useContainer } from '@presentation/providers/container-context';
-import { useAuth } from '@presentation/shared/hooks/use-auth';
+import { useDependency } from '@presentation/providers/container-context';
+
 import { queryKeys } from '@presentation/shared/query-keys';
-import { consultantIdOf, myReportsQueryOptions, ownReports } from '../reports/use-my-reports';
-import { buildDayLedger, toReportView, type DayLedger } from '../reports/report-view';
-import { buildManagementTemplateMap, type TemplateMap } from './template-rules';
+
 import { isSendActive, isSendLocked, progressPercent, type SendPhase } from './send-phase';
-import { validateBeforeSend, type SendCheck } from './send-validation';
+import type { SendCheck } from './send-validation';
+import { useSendValidation } from './use-send-validation';
 
 /** Resultado de pedir un envío: o arrancó, o se ignoró, o una validación lo detuvo (la página la muestra). */
 export type SendAllOutcome = { readonly status: 'started' } | { readonly status: 'ignored' } | Exclude<SendCheck, { status: 'ok' }>;
@@ -75,8 +74,9 @@ export interface UseSendAllRecordsOptions {
  * de ejecuciones anteriores. No usa `AbortSignal`: ninguna acción cancela el envío.
  */
 export function useSendAllRecords({ initialPhase, getRecords, removeSent }: UseSendAllRecordsOptions) {
-  const { domainService: domain, templates, timeManagement, sendLogs, sendAllRecords } = useContainer();
-  const { auth } = useAuth();
+  const validateSend = useSendValidation();
+  const sendLogs = useDependency('sendLogs');
+  const sendAllRecords = useDependency('sendAllRecords');
   const queryClient = useQueryClient();
 
   const [state, setState] = useState<SendState>({ ...IDLE_STATE, phase: initialPhase });
@@ -84,7 +84,6 @@ export function useSendAllRecords({ initialPhase, getRecords, removeSent }: UseS
   const phaseRef = useRef<SendPhase>(initialPhase);
   const inFlightRef = useRef(false);
   const runIdRef = useRef(0);
-  const sentRef = useRef(new Set<TimeRecord>());
   const pendingResultRef = useRef<SendResult | null>(null);
 
   const update = useCallback((patch: Partial<SendState>) => {
@@ -98,7 +97,6 @@ export function useSendAllRecords({ initialPhase, getRecords, removeSent }: UseS
   /** `resetSendTracking` de Angular: nunca libera con un envío o una confirmación en curso. */
   const reset = useCallback(() => {
     if (inFlightRef.current || isSendActive(phaseRef.current)) return;
-    sentRef.current = new Set();
     pendingResultRef.current = null;
     phaseRef.current = 'idle';
     setState(IDLE_STATE);
@@ -132,34 +130,6 @@ export function useSendAllRecords({ initialPhase, getRecords, removeSent }: UseS
     [sendLogs, queryClient, update],
   );
 
-  /** Horas ya enviadas por día; `null` si la consulta falla (solo avisa, no bloquea). */
-  const loadLedger = useCallback(
-    async (records: readonly TimeRecord[]): Promise<DayLedger | null> => {
-      const user = auth.user();
-      try {
-        const rows = await queryClient.fetchQuery({
-          ...myReportsQueryOptions(timeManagement, consultantIdOf(user)),
-          staleTime: 0,
-          retry: false,
-        });
-        const isCountable = (tipoHora: string) => domain.isCountableHour(tipoHora);
-        return buildDayLedger(ownReports(rows, user).map((row) => toReportView(row, isCountable)), records, isCountable);
-      } catch {
-        return null;
-      }
-    },
-    [auth, queryClient, timeManagement, domain],
-  );
-
-  const loadTemplates = useCallback(async (): Promise<TemplateMap> => {
-    try {
-      const list = await queryClient.ensureQueryData({ queryKey: queryKeys.templates.all, queryFn: () => templates.list() });
-      return buildManagementTemplateMap(list);
-    } catch {
-      return buildManagementTemplateMap([]);
-    }
-  }, [queryClient, templates]);
-
   const sendAll = useCallback(
     async ({ confirmExcess = false }: { confirmExcess?: boolean } = {}): Promise<SendAllOutcome> => {
       if (inFlightRef.current || isSendLocked(phaseRef.current)) return { status: 'ignored' };
@@ -167,18 +137,11 @@ export function useSendAllRecords({ initialPhase, getRecords, removeSent }: UseS
       setChecking(true);
 
       let batch: TimeRecord[] = [];
+      let recordsToSend: readonly TimeRecord[];
       try {
         batch = [...getRecords()];
-        const templateMap = batch.length ? await loadTemplates() : buildManagementTemplateMap([]);
-        const ledger = batch.length ? await loadLedger(batch) : null;
-        const check = validateBeforeSend({
-          records: batch,
-          domain,
-          templates: templateMap,
-          knownManagement: (id) => templates.knownManagement(id),
-          ledger,
-          confirmExcess,
-        });
+        const { check, ledger, records } = await validateSend(batch, confirmExcess);
+        recordsToSend = records;
         if (check.status !== 'ok') {
           inFlightRef.current = false;
           return check;
@@ -195,7 +158,6 @@ export function useSendAllRecords({ initialPhase, getRecords, removeSent }: UseS
 
       const runId = ++runIdRef.current;
       const sent = new Set<TimeRecord>();
-      sentRef.current = sent;
       pendingResultRef.current = null;
       update({ ...IDLE_STATE, phase: 'sending', total: batch.length });
 
@@ -209,7 +171,7 @@ export function useSendAllRecords({ initialPhase, getRecords, removeSent }: UseS
         removeSent(sent);
       };
 
-      sendAllRecords.execute(batch, onProgress).then(
+      sendAllRecords.execute([...recordsToSend], onProgress).then(
         (result) => {
           if (runId !== runIdRef.current) return;
           pendingResultRef.current = result;
@@ -223,7 +185,7 @@ export function useSendAllRecords({ initialPhase, getRecords, removeSent }: UseS
       );
       return { status: 'started' };
     },
-    [getRecords, loadTemplates, loadLedger, domain, templates, sendAllRecords, removeSent, update, persistLogs],
+    [getRecords, validateSend, sendAllRecords, removeSent, update, persistLogs],
   );
 
   const retrySendLogs = useCallback(() => {
@@ -238,11 +200,9 @@ export function useSendAllRecords({ initialPhase, getRecords, removeSent }: UseS
     () => ({ total, processed, percent: progressPercent(processed, total), successCount, errorCount, failureMessage, results }),
     [total, processed, successCount, errorCount, failureMessage, results],
   );
-
   return {
     phase: state.phase,
     locked: checking || isSendLocked(state.phase),
-    checking,
     progress,
     isLocked,
     reset,

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { AdvancedFieldKey } from '@domain/configuration/app-parameters.model';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import type { AppSelectOption } from '@presentation/shared/components/app-select';
 import { useAppParameters } from '@presentation/shared/hooks/use-app-parameters';
 
@@ -9,7 +9,7 @@ import { useAppParameters } from '@presentation/shared/hooks/use-app-parameters'
  * array nuevo en cada llamada, así que se memoiza sobre `fields()` (referencia estable del estado).
  */
 export function useParameterOptions(key: AdvancedFieldKey): AppSelectOption[] {
-  const { parameters } = useContainer();
+  const parameters = useDependency('parameters');
   const fields = useAppParameters((p) => p.fields());
   return useMemo(
     () =>

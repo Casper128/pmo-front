@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { apiErrorMessage } from '@presentation/shared/error-message';
 import { queryKeys } from '@presentation/shared/query-keys';
 import { NOTIFICATIONS_POLL_MS } from '@presentation/notifications/use-notifications';
@@ -9,7 +9,7 @@ import { isAlreadyResolved } from './request-view';
 
 /** Solicitudes pendientes, de la más reciente a la más antigua. Se refrescan cada minuto, al volver el foco y al llegar una notificación. */
 export function usePendingDeleteRequests() {
-  const { deleteRequests } = useContainer();
+  const deleteRequests = useDependency('deleteRequests');
   const query = useQuery({
     queryKey: queryKeys.deleteRequests.pending,
     queryFn: () => deleteRequests.list(),
@@ -29,7 +29,7 @@ export function usePendingDeleteRequests() {
  * `true` si se aplicó; si falla avisa con un toast (409 = ya resuelta por otro auditor) y refresca la lista.
  */
 export function useReviewDeleteRequest() {
-  const { deleteRequests } = useContainer();
+  const deleteRequests = useDependency('deleteRequests');
   const queryClient = useQueryClient();
   const settled = () => queryClient.invalidateQueries({ queryKey: queryKeys.deleteRequests.all });
 

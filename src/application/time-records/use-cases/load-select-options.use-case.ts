@@ -26,12 +26,12 @@ export class LoadSelectOptionsUseCase {
    * (mismo criterio que la carga por fila). Si la consulta falla se descarta la entrada
    * para permitir reintentar.
    */
-  managementOptions(cliente: string, proyecto = ''): Promise<ClientManagementOptions> {
+  managementOptions(cliente: string, proyecto = '', options: { refresh?: boolean } = {}): Promise<ClientManagementOptions> {
     const key = this.managementKey(cliente, proyecto);
     const cached = this.managementCache.get(key);
-    if (cached) return cached;
+    if (cached && !options.refresh) return cached;
 
-    const request = this.requestManagementOptions(cliente, proyecto);
+    const request = this.requestManagementOptions(cliente, proyecto, options.refresh);
     this.managementCache.set(key, request);
     request.catch(() => {
       // Solo se borra si la entrada sigue siendo esta petición (no una posterior a un clear()).
@@ -56,6 +56,7 @@ export class LoadSelectOptionsUseCase {
   private async requestManagementOptions(
     cliente: string,
     proyecto: string,
+    refresh = false,
   ): Promise<ClientManagementOptions> {
     const project = proyecto || (await this.repository.getProyectos(cliente))[0] || '';
     const options = await this.repository.getSolicitudOptions(cliente, project);
@@ -69,7 +70,7 @@ export class LoadSelectOptionsUseCase {
     };
     // Alias por proyecto resuelto: al fijarse el proyecto en el registro no se vuelve a consultar.
     const resolvedKey = this.managementKey(cliente, result.project);
-    if (!this.managementCache.has(resolvedKey))
+    if (refresh || !this.managementCache.has(resolvedKey))
       this.managementCache.set(resolvedKey, Promise.resolve(result));
     return result;
   }

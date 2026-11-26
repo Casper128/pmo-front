@@ -137,7 +137,7 @@ el proyecto.
   (`SidebarRail`) recibe `title`/`aria-label` "Contraer o expandir navegación" desde `app-sidebar.tsx`; el botón
   móvil, `aria-label` "Abrir navegación" (su `<span sr-only>` interno sigue en inglés, pero no forma el nombre
   accesible).
-- Tests de presentación: `src/test/fakes` (`createTestContainer`, `FakeAuthGateway`, `FakeAppParameters`,
+- Tests de presentación: `tests/support/fakes` (`createTestContainer`, `FakeAuthGateway`, `FakeAppParameters`,
   `renderApp`), sin red ni datos reales.
 
 ### Ediciones de código generado (`src/shared/ui`)
@@ -176,7 +176,7 @@ se componen fuera con `Field`/`FieldLabel htmlFor={id}`):
 `date: 'yyyy-MM-dd'`), `parseDateValue`/`toDateValue`/`formatDateDisplay` (fechas `YYYY-MM-DD` con `date-fns`
 `parse`/`format` en hora local; nunca `new Date('YYYY-MM-DD')`), `normalizeTime` y `normalizeSearch`.
 
-Pruebas de zona horaria: `src/test/timezones.ts` (`useTimezone`) cambia `TZ` dentro del test, así que `npm run test`
+Pruebas de zona horaria: `tests/support/timezones.ts` (`useTimezone`) cambia `TZ` dentro del test, así que `npm run test`
 ya cubre UTC, America/Bogota y Asia/Tokyo en los tests de fechas; `npm run test:tz` repite toda la suite en cada zona.
 
 ## Reportar: borradores (F7)

@@ -13,7 +13,7 @@ type CollectionResponse =
   | unknown[]
   | { clientes?: unknown[]; proyectos?: unknown[]; solicitudes?: unknown[]; data?: unknown[] };
 
-/** Registro y opciones de selects contra la API PMO. Las consultas de opciones devuelven [] si fallan. */
+/** Registro y opciones de selects contra la API PMO. */
 export class TimeRecordHttpAdapter implements TimeRecordRepository {
   private readonly mapper = new TimeRecordOptionsMapper();
   private readonly http: HttpClient;
@@ -39,31 +39,23 @@ export class TimeRecordHttpAdapter implements TimeRecordRepository {
   }
 
   async getClientes(): Promise<string[]> {
-    try {
-      const d = await this.http.post<CollectionResponse>(
-        `${this.env.apiBaseUrl}/tiemposConsultores/clientes`,
-        {},
-        { headers: this.headers },
-      );
-      const lista = this.mapper.collection(d, 'clientes');
-      return lista.map((c) => this.mapper.optionValue(c, ['cliente', 'nombre', 'id'])).filter(Boolean);
-    } catch {
-      return [];
-    }
+    const d = await this.http.post<CollectionResponse>(
+      `${this.env.apiBaseUrl}/tiemposConsultores/clientes`,
+      {},
+      { headers: this.headers },
+    );
+    const lista = this.mapper.collection(d, 'clientes');
+    return lista.map((c) => this.mapper.optionValue(c, ['cliente', 'nombre', 'id'])).filter(Boolean);
   }
 
   async getProyectos(cliente: string): Promise<string[]> {
-    try {
-      const d = await this.http.post<CollectionResponse>(
-        `${this.env.apiBaseUrl}/tiemposConsultores/proyectos/${encodeURIComponent(cliente)}`,
-        {},
-        { headers: this.headers },
-      );
-      const lista = this.mapper.collection(d, 'proyectos');
-      return lista.map((p) => this.mapper.optionValue(p, ['proyecto', 'nombre', 'id'])).filter(Boolean);
-    } catch {
-      return [];
-    }
+    const d = await this.http.post<CollectionResponse>(
+      `${this.env.apiBaseUrl}/tiemposConsultores/proyectos/${encodeURIComponent(cliente)}`,
+      {},
+      { headers: this.headers },
+    );
+    const lista = this.mapper.collection(d, 'proyectos');
+    return lista.map((p) => this.mapper.optionValue(p, ['proyecto', 'nombre', 'id'])).filter(Boolean);
   }
 
   async getSolicitudes(cliente: string, proyecto: string): Promise<string[]> {
@@ -72,16 +64,12 @@ export class TimeRecordHttpAdapter implements TimeRecordRepository {
   }
 
   async getSolicitudOptions(cliente: string, proyecto: string): Promise<ManagementDemandOption[]> {
-    try {
-      const d = await this.http.post<CollectionResponse>(
-        `${this.env.apiBaseUrl}/tiemposConsultores/solicitudes?cliente=${encodeURIComponent(cliente)}&proyecto=${encodeURIComponent(proyecto)}`,
-        {},
-        { headers: this.headers },
-      );
-      const lista = this.mapper.collection(d, 'solicitudes');
-      return lista.map((s) => this.mapper.demandOption(s)).filter((s) => s.id && s.name);
-    } catch {
-      return [];
-    }
+    const d = await this.http.post<CollectionResponse>(
+      `${this.env.apiBaseUrl}/tiemposConsultores/solicitudes?cliente=${encodeURIComponent(cliente)}&proyecto=${encodeURIComponent(proyecto)}`,
+      {},
+      { headers: this.headers },
+    );
+    const lista = this.mapper.collection(d, 'solicitudes');
+    return lista.map((s) => this.mapper.demandOption(s)).filter((s) => s.id && s.name);
   }
 }

@@ -123,3 +123,12 @@ export function buildDayLedger(
   }
   return entries;
 }
+
+/** Prepara el libro diario a partir de los reportes de gestión y los borradores. */
+export function buildReportDayLedger(
+  reports: readonly ManagementReport[],
+  drafts: readonly TimeRecord[],
+  isCountable: (tipoHora: string) => boolean,
+): DayLedger {
+  return buildDayLedger(reports.map((report) => toReportView(report, isCountable)), drafts, isCountable);
+}

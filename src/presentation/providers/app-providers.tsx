@@ -14,23 +14,24 @@ function AppToaster() {
 }
 
 export interface AppProvidersProps {
-  readonly container: Container;
+  readonly container?: Container;
   readonly queryClient: QueryClient;
   readonly children: ReactNode;
 }
 
 /** Proveedores globales. `container` y `queryClient` se crean una vez fuera del árbol (StrictMode). */
 export function AppProviders({ container, queryClient, children }: AppProvidersProps) {
+  const content = (
+    <ThemeProvider>
+      <TooltipProvider>
+        {children}
+        <AppToaster />
+      </TooltipProvider>
+    </ThemeProvider>
+  );
   return (
     <QueryClientProvider client={queryClient}>
-      <ContainerContext.Provider value={container}>
-        <ThemeProvider>
-          <TooltipProvider>
-            {children}
-            <AppToaster />
-          </TooltipProvider>
-        </ThemeProvider>
-      </ContainerContext.Provider>
+      {container ? <ContainerContext.Provider value={container}>{content}</ContainerContext.Provider> : content}
     </QueryClientProvider>
   );
 }

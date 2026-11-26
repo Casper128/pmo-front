@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Textarea } from '@/shared/ui/textarea';
 import type { TimeRecordDomainService } from '@domain/time-records/services/time-record-domain.service';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { AppSelect, type AppSelectOption } from '@presentation/shared/components/app-select';
 import { DatePicker } from '@presentation/shared/components/date-picker';
 import { TimeInput } from '@presentation/shared/components/time-input';
@@ -26,7 +26,7 @@ import { NO_DAY_KEY } from './report-view';
 import type { ReportMode } from './use-report-filters';
 import { useReportMutations } from './use-report-mutations';
 import { useWorkdayPolicy } from './use-workday-policy';
-import { useDayLedger } from './use-my-reports';
+import { useDayLedger } from './use-day-ledger';
 
 const editSchemaFor = (domain: TimeRecordDomainService) =>
   z
@@ -72,7 +72,7 @@ function ReportDetail({ row, onEdit }: { readonly row: ReportRow; readonly onEdi
 }
 
 function ReportEditForm({ row, onCancel, onSaved }: { readonly row: ReportRow; readonly onCancel: () => void; readonly onSaved: () => void }) {
-  const { domainService: domain } = useContainer();
+  const domain = useDependency('domainService');
   const { update } = useReportMutations();
   const { ledger } = useDayLedger();
   const policy = useWorkdayPolicy();

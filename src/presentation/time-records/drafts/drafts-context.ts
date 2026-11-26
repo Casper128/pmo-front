@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { DayGroup, TimeRecord } from '@domain/time-records/models/time-record.model';
+import type { TimeRecord } from '@domain/time-records/models/time-record.model';
 import type { SendPhase } from './send-phase';
 import type { SendAllOutcome, SendProgress } from './use-send-all-records';
 
@@ -8,25 +8,7 @@ export type SaveEditResult =
   | { readonly status: 'invalid'; readonly errors: readonly string[] }
   | { readonly status: 'locked' };
 
-/** Estado y mutadores de los borradores. Todos los mutadores son no-op mientras `sendLocked`. */
-export interface DraftsContextValue {
-  /** Borradores ordenados por fecha y hora; el `index` de cada mutador es la posición en esta lista. */
-  readonly records: readonly TimeRecord[];
-  readonly groups: DayGroup[];
-  /** Horas computables de todos los borradores (las de Fábrica no cuentan). */
-  readonly totalGeneral: number;
-  readonly sendPhase: SendPhase;
-  /** Hay un envío o una confirmación pendiente: los borradores no se pueden modificar. */
-  readonly sendLocked: boolean;
-  /** Validando lo que se va a enviar (consulta de plantillas y de lo ya enviado). */
-  readonly sendChecking: boolean;
-  readonly sendProgress: SendProgress;
-  /** Valida y envía todos los borradores. Un envío en vuelo, o uno validándose, ignora la llamada. */
-  readonly sendAll: (options?: { confirmExcess?: boolean }) => Promise<SendAllOutcome>;
-  /** Reintenta guardar el historial del envío (fase `log-error`). */
-  readonly retrySendLogs: () => void;
-  /** Cierra el diálogo de resultados (`continueAfterSend`). */
-  readonly continueAfterSend: () => void;
+export interface DraftActions {
   /** Agrega registros parseados (`onDraftRecordsChange`). `false` si el envío bloquea los cambios. */
   readonly addRecords: (parsed: readonly TimeRecord[]) => boolean;
   /** Cambio en la vista previa (`onPreviewRecordChange`): recalcula horas. Devuelve el registro nuevo. */
@@ -41,11 +23,49 @@ export interface DraftsContextValue {
   readonly clearRecords: () => void;
 }
 
-export const DraftsContext = createContext<DraftsContextValue | null>(null);
+interface DraftSendStatus {
+  /** Hay un envío o una confirmación pendiente: los borradores no se pueden modificar. */
+  readonly sendLocked: boolean;
+  /** Valida y envía todos los borradores. Un envío en vuelo, o uno validándose, ignora la llamada. */
+  readonly sendAll: (options?: { confirmExcess?: boolean }) => Promise<SendAllOutcome>;
+}
 
-/** Borradores del shell. Falla si se usa fuera de `DraftsProvider`. */
-export function useDrafts(): DraftsContextValue {
+interface DraftSendProgress {
+  readonly sendPhase: SendPhase;
+  readonly sendProgress: SendProgress;
+  /** Reintenta guardar el historial del envío (fase `log-error`). */
+  readonly retrySendLogs: () => void;
+  /** Cierra el diálogo de resultados (`continueAfterSend`). */
+  readonly continueAfterSend: () => void;
+}
+
+interface DraftsState {
+  readonly records: readonly TimeRecord[];
+  readonly actions: DraftActions;
+  readonly status: DraftSendStatus;
+  readonly progress: DraftSendProgress;
+}
+
+export const DraftsContext = createContext<DraftsState | null>(null);
+
+function useDraftsState(): DraftsState {
   const value = useContext(DraftsContext);
-  if (!value) throw new Error('useDrafts debe usarse dentro de <DraftsProvider>.');
+  if (value === null) throw new Error('Los borradores requieren <DraftsProvider>.');
   return value;
+}
+
+export function useDraftRecordsList() {
+  return useDraftsState().records;
+}
+
+export function useDraftRecordActions() {
+  return useDraftsState().actions;
+}
+
+export function useDraftSendStatus() {
+  return useDraftsState().status;
+}
+
+export function useDraftSendProgress() {
+  return useDraftsState().progress;
 }

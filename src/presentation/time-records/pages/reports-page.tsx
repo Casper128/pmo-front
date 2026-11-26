@@ -1,12 +1,11 @@
 import { RefreshCw } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
-import { useContainer } from '@presentation/providers/container-context';
 import { AppSelect } from '@presentation/shared/components/app-select';
 import { DatePicker } from '@presentation/shared/components/date-picker';
 import { PageHeader } from '@presentation/shared/components/page-header';
@@ -20,10 +19,6 @@ import { DuplicateDialog, type DuplicateTarget } from '../reports/duplicate-dial
 import { ReportDayCard, type ReportAction } from '../reports/report-day-card';
 import {
   REPORT_PRESETS,
-  filterReportRows,
-  groupReportsByDay,
-  summarizeReports,
-  toReportRow,
   type ReportPreset,
   type ReportRow,
 } from '../reports/report-list';
@@ -31,10 +26,10 @@ import { ReportSheet } from '../reports/report-sheet';
 import { NO_DAY_KEY } from '../reports/report-view';
 import { useMyDeleteRequests } from '../reports/use-my-delete-requests';
 import { useMyReports } from '../reports/use-my-reports';
+import { useReportList } from '../reports/use-report-list';
 import { useReportFilters } from '../reports/use-report-filters';
 import { useWorkdayPolicy } from '../reports/use-workday-policy';
 
-const DAYS_PER_PAGE = 10;
 /** md: tabla densa; por debajo, tarjetas de dos líneas. */
 const WIDE_QUERY = '(min-width: 768px)';
 
@@ -50,7 +45,6 @@ function ReportsSkeleton() {
 
 /** Reportes enviados del consultor (F9): filtros en la URL, lista por día frente a la jornada y acciones por registro. */
 export function ReportsPage() {
-  const { domainService } = useContainer();
   const filters = useReportFilters();
   const reports = useMyReports();
   const { byIdentifier: requests, isError: requestsFailed, refetch: refetchRequests } = useMyDeleteRequests();
@@ -58,25 +52,9 @@ export function ReportsPage() {
   const wide = useMediaQuery(WIDE_QUERY);
   const [duplicate, setDuplicate] = useState<DuplicateTarget | null>(null);
   const [deleting, setDeleting] = useState<ReportRow | null>(null);
-  const [shown, setShown] = useState({ key: '', days: DAYS_PER_PAGE });
 
-  const isCountable = useCallback((tipoHora: string) => domainService.isCountableHour(tipoHora), [domainService]);
-  const allRows = useMemo(() => reports.data?.map((report) => toReportRow(report, isCountable)), [reports.data, isCountable]);
-  const clients = useMemo(
-    () => [...new Set((allRows ?? []).map((row) => row.clientName))].sort((a, b) => a.localeCompare(b, 'es')),
-    [allRows],
-  );
-  const { from, to, q, client, dateError } = filters;
-  const days = useMemo(
-    () => (allRows && !dateError ? groupReportsByDay(filterReportRows(allRows, { from, to, q, client })) : []),
-    [allRows, from, to, q, client, dateError],
-  );
-  const summary = useMemo(() => summarizeReports(days), [days]);
-
-  const filterKey = `${from}|${to}|${q}|${client}`;
-  const visibleCount = shown.key === filterKey ? shown.days : DAYS_PER_PAGE;
-  const datedDays = days.filter((day) => day.dayKey !== NO_DAY_KEY);
-  const visibleDays = [...datedDays.slice(0, visibleCount), ...days.filter((day) => day.dayKey === NO_DAY_KEY)];
+  const { from, to, client, dateError } = filters;
+  const { allRows, clients, summary, visibleDays, remainingDays, showMore } = useReportList(reports.data, filters);
 
   const onAction = (action: ReportAction, row: ReportRow) => {
     if (action === 'view' || action === 'edit') filters.openReport(row.view.id, action);
@@ -183,7 +161,7 @@ export function ReportsPage() {
         />
       ) : !allRows?.length ? (
         <StateMessage title="Aún no tienes reportes enviados" description="Cuando registres tiempos desde Reportar aparecerán aquí." />
-      ) : !dateError && !days.length ? (
+      ) : !dateError && !visibleDays.length ? (
         <StateMessage
           title="Sin resultados"
           description="No hay reportes para el periodo y los filtros seleccionados."
@@ -204,9 +182,9 @@ export function ReportsPage() {
               onDuplicateDay={(target) => setDuplicate({ kind: 'day', day: target })}
             />
           ))}
-          {datedDays.length > visibleCount ? (
-            <Button type="button" variant="outline" className="self-center" onClick={() => setShown({ key: filterKey, days: visibleCount + DAYS_PER_PAGE })}>
-              Mostrar más días ({datedDays.length - visibleCount} restantes)
+          {remainingDays > 0 ? (
+            <Button type="button" variant="outline" className="self-center" onClick={showMore}>
+              Mostrar más días ({remainingDays} restantes)
             </Button>
           ) : null}
         </div>

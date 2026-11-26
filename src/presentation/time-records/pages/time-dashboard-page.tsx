@@ -5,18 +5,19 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { WorkdayHoursPolicy } from '@domain/time-records/services/workday-hours.policy';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { MetricCard } from '@presentation/shared/components/metric-card';
 import { PageHeader } from '@presentation/shared/components/page-header';
 import { StateMessage } from '@presentation/shared/components/state-message';
 import { useAppParameters } from '@presentation/shared/hooks/use-app-parameters';
 import { errorMessage } from '@presentation/shared/error-message';
-import { BillingChart, ClientHoursChart, DailyHoursChart, HoursSparkline, MonthlyChart } from '../dashboard/dashboard-charts';
+import { BillingChart, ClientHoursChart, DailyHoursChart, HoursMiniBarChart, MonthlyChart } from '../dashboard/dashboard-charts';
 import { ComplianceCard } from '../dashboard/compliance-card';
 import { formatHours } from '../dashboard/dashboard-format';
 import { buildDelta, complianceSummary, lastDays } from '../dashboard/dashboard-insights';
 import { RankedHoursCard } from '../dashboard/ranked-hours-card';
 import { DashboardFiltersCard } from '../dashboard/dashboard-filters-card';
+import { MonthlyHoursCard } from '../dashboard/monthly-hours-card';
 import { RequestHoursCard } from '../dashboard/request-hours-card';
 import { withEstimatedHours } from '../dashboard/request-estimates';
 import { useManagementTemplatesList } from '../hooks/use-management-templates-list';
@@ -69,13 +70,18 @@ function DashboardSkeleton() {
 
 /** Dashboard de tiempos del consultor (F6): filtros en la URL, KPIs y gráficas. */
 export function TimeDashboardPage() {
-  const { dashboardCalculator: calculator, parameters } = useContainer();
+  const calculator = useDependency('dashboardCalculator');
+  const parameters = useDependency('parameters');
   const reports = useMyReports();
   const templates = useManagementTemplatesList();
   const workSettings = useAppParameters((p) => p.workSettings());
   const filters = useDashboardFilters(calculator);
   const { filter } = filters;
   const rows = reports.data;
+  const monthlyActivity = useMemo(
+    () => rows ? calculator.monthlyActivity(rows, filters.today) : [],
+    [calculator, rows, filters.today],
+  );
 
   const options = useMemo(() => (rows ? calculator.filterOptions(rows) : { clients: [], hourTypes: [] }), [calculator, rows]);
   // `workSettings` no se lee aquí: es la dependencia que invalida el cálculo cuando cambia la jornada.
@@ -125,8 +131,6 @@ export function TimeDashboardPage() {
         }
       />
 
-      {requests.length > 0 ? <RequestHoursCard requests={requests} estimatesError={templates.isError} /> : null}
-
       <DashboardFiltersCard
         filters={filters}
         options={options}
@@ -134,6 +138,10 @@ export function TimeDashboardPage() {
         included={snapshot?.rowCount ?? 0}
         total={rows?.length ?? 0}
       />
+
+      {monthlyActivity.length > 0 ? <MonthlyHoursCard months={monthlyActivity} /> : null}
+
+      {requests.length > 0 ? <RequestHoursCard requests={requests} estimatesError={templates.isError} /> : null}
 
       {reports.isPending ? (
         <DashboardSkeleton />
@@ -165,7 +173,7 @@ export function TimeDashboardPage() {
               accent={1}
               delta={buildDelta(kpis.variationPct)}
               description={kpis.variationPct === null ? 'Sin horas en el periodo anterior' : 'vs. periodo anterior'}
-              chart={<HoursSparkline data={dailySpark} label="Horas por día del periodo" />}
+              chart={<HoursMiniBarChart data={dailySpark} label="Horas por día del periodo" />}
             />
             <MetricCard
               label="Facturable"

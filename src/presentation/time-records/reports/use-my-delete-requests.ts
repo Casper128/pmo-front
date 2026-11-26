@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { ManagementDeleteRequest } from '@domain/time-records/models/management-delete-request.model';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { queryKeys } from '@presentation/shared/query-keys';
 
 /**
@@ -23,7 +23,7 @@ export function relevantRequests(requests: readonly ManagementDeleteRequest[]): 
 
 /** Solicitudes de eliminación del usuario por identificador de reporte. Si la consulta falla, el mapa queda vacío (sin badges). */
 export function useMyDeleteRequests() {
-  const { deleteRequests } = useContainer();
+  const deleteRequests = useDependency('deleteRequests');
   const query = useQuery({ queryKey: queryKeys.deleteRequests.mine, queryFn: () => deleteRequests.listMine() });
   const byIdentifier = useMemo(() => relevantRequests(query.data ?? []), [query.data]);
   return { byIdentifier, isError: query.isError, refetch: query.refetch };

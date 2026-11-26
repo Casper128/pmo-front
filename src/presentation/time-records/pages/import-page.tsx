@@ -15,7 +15,7 @@ import {
   ValidationAlertDialog,
   type ValidationAlert,
 } from '../components/validation-alert-dialog';
-import { useDrafts } from '../drafts/drafts-context';
+import { useDraftRecordActions, useDraftRecordsList, useDraftSendStatus } from '../drafts/drafts-context';
 import { useManagementTemplates } from '../hooks/use-management-templates';
 import { useDefaultSelection } from '../hooks/use-select-options';
 
@@ -29,8 +29,9 @@ interface EditingRecord {
  * borradores del shell, editarlos, configurar la plantilla obligatoria de cada gestión y registrarlos todos.
  */
 export function ImportPage() {
-  const drafts = useDrafts();
-  const { updateRecord, saveEdit, deleteRecord, duplicateRecord, clearRecords, sendAll } = drafts;
+  const records = useDraftRecordsList();
+  const { updateRecord, saveEdit, deleteRecord, duplicateRecord, clearRecords } = useDraftRecordActions();
+  const { sendAll } = useDraftSendStatus();
   const { defaultProyecto, solicitudOptions } = useDefaultSelection();
   const [alert, setAlert] = useState<ValidationAlert | null>(null);
   const [editing, setEditing] = useState<EditingRecord | null>(null);
@@ -67,10 +68,10 @@ export function ImportPage() {
 
   const openEdit = useCallback(
     (index: number) => {
-      const record = drafts.records[index];
+      const record = records[index];
       if (record) setEditing({ index, record: { ...record } });
     },
-    [drafts.records],
+    [records],
   );
 
   const handleDuplicate = useCallback(
@@ -91,7 +92,6 @@ export function ImportPage() {
     [deleteRecord, showError],
   );
 
-  /** `onSendAll`: el provider valida y envía; aquí se muestra lo que detiene el envío. */
   const handleSendAll = useCallback(
     async (confirmExcess = false) => {
       try {
@@ -135,7 +135,7 @@ export function ImportPage() {
       <ImportTextInput />
 
       <div className="min-w-0">
-        {drafts.records.length > 0 ? (
+        {records.length > 0 ? (
           <RecordsPreviewTable
             onRecordChange={handleRecordChange}
             onEditRecord={openEdit}

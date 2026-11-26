@@ -38,3 +38,6 @@ supabase/.temp/
 legacy-angular/node_modules
 legacy-angular/dist
 legacy-angular/.angular
+
+# MCP local (contiene token)
+.mcp.json

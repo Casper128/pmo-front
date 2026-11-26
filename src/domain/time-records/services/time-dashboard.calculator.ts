@@ -4,6 +4,7 @@ import {
   DashboardBreakdownItem,
   DashboardDailyPoint,
   DashboardMonthPoint,
+  DashboardMonthActivity,
   DashboardRequestSummary,
   TimeDashboardFilter,
   TimeDashboardFilterOptions,
@@ -64,6 +65,36 @@ export class TimeDashboardCalculator {
       months: this.months(filtered, filter),
       requests: this.requests(filtered),
     };
+  }
+
+  monthlyActivity(records: readonly ManagementReport[], today: string): DashboardMonthActivity[] {
+    const currentMonth = today.slice(0, 7);
+    const byMonth = new Map<string, DashboardRow[]>([[currentMonth, []]]);
+    for (const row of this.normalize(records)) {
+      if (row.date > today || !this.isValidRange(row.date, row.date)) continue;
+      const month = row.date.slice(0, 7);
+      const items = byMonth.get(month);
+      if (items) items.push(row);
+      else byMonth.set(month, [row]);
+    }
+
+    return [...byMonth.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([month, rows]) => {
+      const groups = this.groupBy(rows, (row) => {
+        if (row.billing === 'factory') return 'Fábrica';
+        return this.hoursPolicy.isLabor(row.hourType) ? 'Laborales' : 'Otros tipos';
+      });
+      const group = (label: string) => groups.find((item) => item.label === label) ?? { label, hours: 0, count: 0 };
+
+      return {
+        month,
+        hours: this.sum(rows),
+        labor: group('Laborales'),
+        factory: group('Fábrica'),
+        other: group('Otros tipos'),
+        count: rows.length,
+        activeDays: new Set(rows.map((row) => row.date)).size,
+      };
+    });
   }
 
   filterOptions(records: readonly ManagementReport[]): TimeDashboardFilterOptions {

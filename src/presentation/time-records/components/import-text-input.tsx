@@ -7,8 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/sha
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
 import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
 import { Textarea } from '@/shared/ui/textarea';
-import { useContainer } from '@presentation/providers/container-context';
-import { useDrafts } from '../drafts/drafts-context';
+import { useDependency } from '@presentation/providers/container-context';
+import { useDraftRecordActions, useDraftSendStatus } from '../drafts/drafts-context';
 import { readTextDraft, writeTextDraft } from '../drafts/text-draft-storage';
 
 const PLACEHOLDER = [
@@ -26,8 +26,9 @@ const HINT =
  * registros a los borradores del shell. Guarda su propio borrador en `pmo_text_time_draft`.
  */
 export function ImportTextInput() {
-  const { domainService: domain } = useContainer();
-  const { addRecords, sendLocked } = useDrafts();
+  const domain = useDependency('domainService');
+  const { addRecords } = useDraftRecordActions();
+  const { sendLocked } = useDraftSendStatus();
   const [rawText, setRawText] = useState(readTextDraft);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
   const [message, setMessage] = useState('');

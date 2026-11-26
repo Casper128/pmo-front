@@ -184,7 +184,7 @@ export class TimeRecordDomainService {
     return errors;
   }
 
-  groupByDate(records: TimeRecord[]): DayGroup[] {
+  groupByDate(records: readonly TimeRecord[]): DayGroup[] {
     const map = new Map<string, { record: TimeRecord; index: number }[]>();
 
     records.forEach((record, index) => {

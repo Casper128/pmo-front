@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReportDownloadFilter } from '@domain/time-records/models/management-report.model';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { errorMessage } from '@presentation/shared/error-message';
 import { parseConsolidatedExcel } from './consolidated-excel';
 import type { ConsolidatedRow } from './consolidated-report';
@@ -28,7 +28,8 @@ export function downloadFilter(from: string, to: string, client: string): Report
 
 /** Genera el consolidado: pide el Excel al servidor y lo convierte en filas. Cierra la sesión si expiró (401/403). */
 export function useConsolidatedReport() {
-  const { timeManagement, auth } = useContainer();
+  const timeManagement = useDependency('timeManagement');
+  const auth = useDependency('auth');
   return useMutation<ConsolidatedResult, unknown, ReportDownloadFilter>({
     mutationFn: async (filter) => {
       const response = await timeManagement.download(filter);

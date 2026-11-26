@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
+import { Controller, useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form';
 import { cn } from 'cn';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -14,8 +14,14 @@ import type { ConfigurationFormValues } from './configuration-form';
 const optionName = (option: { value: string; label: string } | undefined) => option?.label || option?.value || 'opción';
 
 /** Opciones del campo `fieldIndex` (valor, texto, activo, orden). Quitar pide confirmación y ajusta el valor predeterminado. */
-function OptionsEditor({ fieldIndex, disabled }: { readonly fieldIndex: number; readonly disabled: boolean }) {
-  const { control, register, getValues, setValue } = useFormContext<ConfigurationFormValues>();
+type AdvancedFieldForm = Pick<UseFormReturn<ConfigurationFormValues>, 'control' | 'register' | 'getValues' | 'setValue'>;
+
+function OptionsEditor({ fieldIndex, disabled, form }: {
+  readonly fieldIndex: number;
+  readonly disabled: boolean;
+  readonly form: AdvancedFieldForm;
+}) {
+  const { control, register, getValues, setValue } = form;
   const { fields, append, remove, move } = useFieldArray({ control, name: `fields.${fieldIndex}.options` });
   const [removal, setRemoval] = useState<number | null>(null);
   const options = useWatch({ control, name: `fields.${fieldIndex}.options` });
@@ -96,8 +102,8 @@ function OptionsEditor({ fieldIndex, disabled }: { readonly fieldIndex: number; 
 }
 
 /** Campos avanzados: lista de campos (selector en móvil), valor predeterminado y opciones del campo elegido. */
-export function AdvancedFieldsSection({ disabled }: { readonly disabled: boolean }) {
-  const { control } = useFormContext<ConfigurationFormValues>();
+export function AdvancedFieldsSection({ disabled, form }: { readonly disabled: boolean; readonly form: AdvancedFieldForm }) {
+  const { control } = form;
   const fields = useWatch({ control, name: 'fields' });
   const [selected, setSelected] = useState(0);
   const index = Math.min(selected, fields.length - 1);
@@ -160,7 +166,7 @@ export function AdvancedFieldsSection({ disabled }: { readonly disabled: boolean
                 />
               </Field>
             </div>
-            <OptionsEditor key={current.key} fieldIndex={index} disabled={disabled} />
+            <OptionsEditor form={form} key={current.key} fieldIndex={index} disabled={disabled} />
           </article>
         ) : null}
       </CardContent>

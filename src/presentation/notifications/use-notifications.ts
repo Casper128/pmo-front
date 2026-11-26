@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { useAuth } from '@presentation/shared/hooks/use-auth';
 import { queryKeys } from '@presentation/shared/query-keys';
 
@@ -13,7 +13,7 @@ export const NOTIFICATIONS_POLL_MS = 60_000;
  * de auditoría) para que se actualicen sin esperar su propio ciclo. Debe montarse una sola vez (la campana del header).
  */
 export function useNotifications() {
-  const { notifications: gateway } = useContainer();
+  const gateway = useDependency('notifications');
   const { isLoggedIn } = useAuth();
   const queryClient = useQueryClient();
   const query = useQuery({

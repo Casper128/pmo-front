@@ -17,7 +17,16 @@ import { ManagementTemplateAdapter } from '@infrastructure/time-records/adapters
 import { SupabaseSendLogAdapter } from '@infrastructure/time-records/adapters/supabase-send-log.adapter';
 import { TimeManagementHttpAdapter } from '@infrastructure/time-records/adapters/time-management-http.adapter';
 import { TimeRecordHttpAdapter } from '@infrastructure/time-records/adapters/time-record-http.adapter';
+import type { LocationGateway, UserAuditGateway } from '@application/audit/audit.gateways';
+import type { TimeRecordRepository } from '@domain/time-records/repositories/time-record.repository';
 import type { Container } from './container-context';
+
+export type ContainerOverrides = Partial<Container & {
+  timeRecordRepository: TimeRecordRepository;
+  location: LocationGateway;
+  userAudit: UserAuditGateway;
+  registerTimeRecord: RegisterTimeRecordUseCase;
+}>;
 
 /**
  * Composition root: único archivo de presentación que instancia infraestructura (lo verifica
@@ -25,7 +34,7 @@ import type { Container } from './container-context';
  * duplique servicios con estado (`AuthService`, `AppParametersService`, cachés de plantillas y opciones).
  * `overrides` sustituye piezas concretas (p. ej. en pruebas de integración).
  */
-export function createContainer(environment: Environment, overrides: Partial<Container> = {}): Container {
+export function createContainer(environment: Environment, overrides: ContainerOverrides = {}): Container {
   const http = new HttpClient();
   const auth = overrides.auth ?? new AuthService(http, environment);
   const parameters = overrides.parameters ?? new AppParametersService(auth, environment);
@@ -40,21 +49,16 @@ export function createContainer(environment: Environment, overrides: Partial<Con
     new RegisterTimeRecordUseCase(timeRecordRepository, location, userAudit, templates, apiBodyBuilder);
 
   return {
-    environment,
     auth,
     parameters,
-    timeRecordRepository,
     timeManagement: overrides.timeManagement ?? new TimeManagementHttpAdapter(http, auth, environment),
     sendLogs: overrides.sendLogs ?? new SupabaseSendLogAdapter(http, auth, environment),
     templates,
     deleteRequests: overrides.deleteRequests ?? new ManagementDeleteRequestAdapter(http, auth, environment),
     notifications: overrides.notifications ?? new SupabaseNotificationAdapter(http, auth, environment),
-    location,
-    userAudit,
     domainService: overrides.domainService ?? new TimeRecordDomainService(parameters),
     dashboardCalculator: overrides.dashboardCalculator ?? new TimeDashboardCalculator(parameters),
     apiBodyBuilder,
-    registerTimeRecord,
     sendAllRecords: overrides.sendAllRecords ?? new SendAllRecordsUseCase(registerTimeRecord),
     login: overrides.login ?? new LoginUseCase(auth, location, userAudit),
     loadSelectOptions: overrides.loadSelectOptions ?? new LoadSelectOptionsUseCase(timeRecordRepository),

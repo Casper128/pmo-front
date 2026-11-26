@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Progress } from '@/shared/ui/progress';
-import { useDrafts } from '../drafts/drafts-context';
+import { useDraftSendProgress } from '../drafts/drafts-context';
 import { isSendActive, type SendPhase } from '../drafts/send-phase';
 
 const TITLES: Record<Exclude<SendPhase, 'idle'>, string> = {
@@ -27,7 +27,7 @@ const TITLES: Record<Exclude<SendPhase, 'idle'>, string> = {
  * reintentar); en el resto de fases cerrarlo equivale a `continueAfterSend`.
  */
 export function SendProgressDialog() {
-  const { sendPhase: phase, sendProgress: progress, retrySendLogs, continueAfterSend } = useDrafts();
+  const { sendPhase: phase, sendProgress: progress, retrySendLogs, continueAfterSend } = useDraftSendProgress();
   if (phase === 'idle') return null;
   const active = isSendActive(phase);
 

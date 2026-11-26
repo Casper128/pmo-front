@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/sha
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
-import { useContainer } from '@presentation/providers/container-context';
+import { useDependency } from '@presentation/providers/container-context';
 import { AppSelect } from '@presentation/shared/components/app-select';
 import { DatePicker } from '@presentation/shared/components/date-picker';
 import { MetricCard } from '@presentation/shared/components/metric-card';
@@ -64,7 +64,7 @@ function Field({ id, label, children }: { readonly id: string; readonly label: s
  * un Excel que se lee en pantalla y se puede segmentar por consultor, cliente, día, clasificación de hora y texto.
  */
 export function ConsolidatedPage() {
-  const { domainService } = useContainer();
+  const domainService = useDependency('domainService');
   const filters = useConsolidatedFilters();
   const { clientes, loading: clientsLoading } = useClientes();
   const report = useConsolidatedReport();
