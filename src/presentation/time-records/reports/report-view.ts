@@ -66,6 +66,7 @@ export const intervalsOverlap = (a: TimeInterval, b: TimeInterval): boolean =>
 export interface ReportView {
   readonly id: string;
   readonly dayKey: string;
+  readonly tipoHora?: string;
   /** Horario del reporte; `null` si falta o no es válido (fin no posterior al inicio). */
   readonly interval: TimeInterval | null;
   /** Horas que cuentan para la jornada: 0 en Fábrica. */
@@ -82,6 +83,7 @@ export function toReportView(report: ManagementReport, isCountable: IsCountable)
   return {
     id: report.identificador ?? '',
     dayKey: reportDayKey(report),
+    tipoHora: report.tipoHora || 'Laboral',
     interval: startMin !== null && endMin !== null && endMin > startMin ? { startMin, endMin } : null,
     computableHours: isCountable(report.tipoHora || 'Laboral') && Number.isFinite(hours) ? hours : 0,
   };
@@ -93,7 +95,7 @@ export interface DayLedgerEntry {
   /** Horas computables de los borradores de ese día. */
   readonly draftHours: number;
   /** Horarios de los reportes ya enviados. */
-  readonly sentIntervals: readonly TimeInterval[];
+  readonly sentIntervals: readonly (TimeInterval & { readonly tipoHora?: string })[];
 }
 
 export type DayLedger = ReadonlyMap<string, DayLedgerEntry>;
@@ -104,7 +106,7 @@ export function buildDayLedger(
   drafts: readonly TimeRecord[],
   isCountable: IsCountable,
 ): DayLedger {
-  const entries = new Map<string, { sentHours: number; draftHours: number; sentIntervals: TimeInterval[] }>();
+  const entries = new Map<string, { sentHours: number; draftHours: number; sentIntervals: (TimeInterval & { readonly tipoHora?: string })[] }>();
   const entry = (day: string) => {
     const found = entries.get(day) ?? { sentHours: 0, draftHours: 0, sentIntervals: [] };
     entries.set(day, found);
@@ -114,7 +116,7 @@ export function buildDayLedger(
     if (view.dayKey === NO_DAY_KEY) continue;
     const item = entry(view.dayKey);
     item.sentHours += view.computableHours;
-    if (view.interval) item.sentIntervals.push(view.interval);
+    if (view.interval) item.sentIntervals.push({ ...view.interval, tipoHora: view.tipoHora });
   }
   for (const draft of drafts) {
     const hours = Number(draft.horas || 0);
