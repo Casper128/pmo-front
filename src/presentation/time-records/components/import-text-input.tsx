@@ -1,6 +1,10 @@
 import { ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/shared/ui/alert-dialog';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -8,7 +12,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui
 import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
 import { Textarea } from '@/shared/ui/textarea';
 import { useDependency } from '@presentation/providers/container-context';
-import { useDraftRecordActions, useDraftSendStatus } from '../drafts/drafts-context';
+import { useDraftRecordActions, useDraftRecordsList, useDraftSendStatus } from '../drafts/drafts-context';
 import { readTextDraft, writeTextDraft } from '../drafts/text-draft-storage';
 
 const PLACEHOLDER = [
@@ -27,11 +31,28 @@ const HINT =
  */
 export function ImportTextInput() {
   const domain = useDependency('domainService');
-  const { addRecords } = useDraftRecordActions();
+  const { addRecords, returnRecordsToText } = useDraftRecordActions();
+  const records = useDraftRecordsList();
   const { sendLocked } = useDraftSendStatus();
   const [rawText, setRawText] = useState(readTextDraft);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
   const [message, setMessage] = useState('');
+  const [returnConfirm, setReturnConfirm] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const focusReturnedText = useRef(false);
+
+  const returnToText = () => {
+    try {
+      const text = returnRecordsToText(rawText);
+      if (text === null) return;
+      setRawText(text);
+      setParseErrors([]);
+      setMessage('Borradores devueltos al texto. Edita y procesa de nuevo para continuar.');
+      focusReturnedText.current = true;
+    } catch (error) {
+      setParseErrors([error instanceof Error ? error.message : 'No se pudieron devolver los borradores al texto. Inténtalo de nuevo.']);
+    }
+  };
 
   const change = (value: string) => {
     setRawText(value);
@@ -91,6 +112,7 @@ export function ImportTextInput() {
         <Field>
           <FieldLabel htmlFor="import-raw-text">Pega aquí tus registros de tiempo</FieldLabel>
           <Textarea
+            ref={textareaRef}
             id="import-raw-text"
             rows={6}
             className="font-mono text-xs"
@@ -102,7 +124,12 @@ export function ImportTextInput() {
           <FieldDescription id="import-raw-text-hint">{HINT}</FieldDescription>
         </Field>
 
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+          {records.length > 0 ? (
+            <Button type="button" variant="outline" className="sm:mr-auto" disabled={sendLocked} onClick={() => setReturnConfirm(true)}>
+              Volver al texto
+            </Button>
+          ) : null}
           <Button type="button" variant="outline" disabled={!rawText} onClick={() => change('')}>
             Limpiar
           </Button>
@@ -134,6 +161,27 @@ export function ImportTextInput() {
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         ) : null}
+        <AlertDialog open={returnConfirm} onOpenChange={setReturnConfirm}>
+          <AlertDialogContent onCloseAutoFocus={(event) => {
+            if (!focusReturnedText.current) return;
+            event.preventDefault();
+            focusReturnedText.current = false;
+            textareaRef.current?.focus();
+          }}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Volver los borradores al texto?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {records.length === 1 ? 'Se moverá 1 registro' : `Se moverán ${records.length} registros`} al editor con sus fechas, horarios y descripciones.
+                Al procesarlos de nuevo tendrás que elegir las asignaciones y el tipo de hora.
+                {rawText.trim() ? ' Se añadirán al final del texto que ya tienes escrito.' : ''}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Seguir en vista previa</AlertDialogCancel>
+              <AlertDialogAction disabled={sendLocked || records.length === 0} onClick={returnToText}>Volver al texto</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   );

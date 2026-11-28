@@ -1,8 +1,10 @@
 import { useCallback, useMemo } from 'react';
 import type { TimeRecord } from '@domain/time-records/models/time-record.model';
+import { recordsToImportText } from '@domain/time-records/services/import-text-format';
 import { useDependency } from '@presentation/providers/container-context';
 import type { DraftActions } from './drafts-context';
 import { applyImportDefaults, findLastMatchingRecordIndex, markDuplicatedRecord, recordSaveErrors } from './draft-records';
+import { writeTextDraft } from './text-draft-storage';
 
 interface DraftActionOptions {
   getRecords: () => readonly TimeRecord[];
@@ -87,8 +89,19 @@ export function useDraftActions({ getRecords, commit, isLocked, resetSendTrackin
     resetSendTracking();
   }, [commit, isLocked, resetSendTracking]);
 
+  const returnRecordsToText = useCallback((existingText: string) => {
+    if (isLocked() || !getRecords().length) return null;
+    const recovered = recordsToImportText(getRecords());
+    const text = existingText.trim() ? `${existingText}\n\n${recovered}` : recovered;
+    // Guarda primero el texto: si falla el almacenamiento, los registros siguen en la vista previa.
+    writeTextDraft(text);
+    commit([]);
+    resetSendTracking();
+    return text;
+  }, [commit, getRecords, isLocked, resetSendTracking]);
+
   return useMemo(
-    () => ({ addRecords, updateRecord, saveEdit, deleteRecord, duplicateRecord, clearRecords }),
-    [addRecords, updateRecord, saveEdit, deleteRecord, duplicateRecord, clearRecords],
+    () => ({ addRecords, updateRecord, saveEdit, deleteRecord, duplicateRecord, clearRecords, returnRecordsToText }),
+    [addRecords, updateRecord, saveEdit, deleteRecord, duplicateRecord, clearRecords, returnRecordsToText],
   );
 }

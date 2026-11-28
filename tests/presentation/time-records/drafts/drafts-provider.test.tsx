@@ -8,6 +8,7 @@ import { useDraftPreview } from '../../../../src/presentation/time-records/draft
 import { DraftsProvider } from '../../../../src/presentation/time-records/drafts/drafts-provider';
 import { PENDING_RECORDS_STORAGE_KEY } from '../../../../src/presentation/time-records/drafts/pending-records-storage';
 import type { SendPhase } from '../../../../src/presentation/time-records/drafts/send-phase';
+import { TEXT_DRAFT_STORAGE_KEY } from '../../../../src/presentation/time-records/drafts/text-draft-storage';
 
 function setup(sendPhase: SendPhase = 'idle', parameters = {}) {
   const { container } = createDraftsContainer({ parameters });
@@ -83,6 +84,20 @@ describe('DraftsProvider', () => {
     expect(result.current.records[0]).toMatchObject({ horas: '2.5', tipoHora: 'Fábrica' });
     // Fábrica no cuenta para el total.
     expect(result.current.totalGeneral).toBe(0);
+  });
+
+  it('si no se puede guardar el texto, conserva los borradores', () => {
+    localStorage.setItem(PENDING_RECORDS_STORAGE_KEY, JSON.stringify([makeDraft()]));
+    const { result } = setup();
+    const storage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Sin espacio'); });
+    try {
+      expect(() => act(() => result.current.returnRecordsToText(''))).toThrow('Sin espacio');
+      expect(result.current.records).toEqual([makeDraft()]);
+      expect(stored()).toEqual([makeDraft()]);
+      expect(localStorage.getItem(TEXT_DRAFT_STORAGE_KEY)).toBeNull();
+    } finally {
+      storage.mockRestore();
+    }
   });
 
   it('dos cambios seguidos en el mismo tick no se pisan (lee el estado más reciente)', () => {
@@ -166,6 +181,7 @@ describe('DraftsProvider', () => {
       let removed: number | null = 0;
       let copy: ReturnType<typeof result.current.duplicateRecord> = { index: 0, record: draft };
       let added = true;
+      let returned: string | null = 'texto';
       act(() => {
         added = result.current.addRecords([makeDraft({ desc: 'nuevo' })]);
         updated = result.current.updateRecord(0, (current) => ({ ...current, cliente: 'Cliente Beta' }));
@@ -173,9 +189,12 @@ describe('DraftsProvider', () => {
         removed = result.current.deleteRecord(0);
         copy = result.current.duplicateRecord(0);
         result.current.clearRecords();
+        returned = result.current.returnRecordsToText('');
       });
 
       expect([added, updated, removed, copy]).toEqual([false, null, null, null]);
+      expect(returned).toBeNull();
+      expect(localStorage.getItem(TEXT_DRAFT_STORAGE_KEY)).toBeNull();
       expect(saved).toEqual({ status: 'locked' });
       expect(result.current.records).toEqual([draft]);
       expect(stored()).toEqual([draft]);

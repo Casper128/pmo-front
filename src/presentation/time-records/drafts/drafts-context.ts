@@ -21,6 +21,8 @@ export interface DraftActions {
   readonly duplicateRecord: (index: number) => { readonly index: number; readonly record: TimeRecord } | null;
   /** Cancela la importación: vacía los borradores (`onCancelImport`). */
   readonly clearRecords: () => void;
+  /** Mueve los borradores al texto persistido; `null` si no hay registros o el envío los bloquea. */
+  readonly returnRecordsToText: (existingText: string) => string | null;
 }
 
 interface DraftSendStatus {

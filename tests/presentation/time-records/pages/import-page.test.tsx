@@ -152,6 +152,50 @@ describe('ImportPage', () => {
     });
   });
 
+  describe('volver borradores al texto', () => {
+    it('mueve al editor, guarda el texto, y reprocesa sin duplicados ni asignaciones anteriores', async () => {
+      seedDrafts(makeDraft({ tipoHora: 'Fábrica', desc: 'Actividad original', funcional: 'Responsable', ricef: 'Z_TEST' }));
+      const { user, unmount } = await setupApp();
+      await user.click(screen.getByRole('button', { name: 'Volver al texto' }));
+      const dialog = screen.getByRole('alertdialog', { name: '¿Volver los borradores al texto?' });
+      expect(within(dialog).getByText(/tendrás que elegir las asignaciones y el tipo de hora/)).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Volver al texto' }));
+
+      const text = '09/09/2026\n7:30AM-9:00AM | Actividad original';
+      expect(textarea()).toHaveValue(text);
+      expect(stored(TEXT_DRAFT_STORAGE_KEY)).toEqual({ rawText: text });
+      expect(localStorage.getItem(PENDING_RECORDS_STORAGE_KEY)).toBeNull();
+      expect(screen.queryByText('Vista previa de registros')).not.toBeInTheDocument();
+      await waitFor(() => expect(textarea()).toHaveFocus());
+
+      unmount();
+      const next = await setupApp();
+      expect(textarea()).toHaveValue(text);
+      paste(text.replace('Actividad original', 'Actividad editada'));
+      await process(next.user);
+      expect(stored()).toMatchObject([{ desc: 'Actividad editada', cliente: '', gestionId: '', tipoHora: 'Laboral', funcional: '', ricef: '' }]);
+      expect(stored()).toHaveLength(1);
+    });
+
+    it('conserva texto existente y cancelar mantiene los borradores intactos', async () => {
+      seedDrafts(makeDraft());
+      const { user } = await setupApp();
+      const existing = '10/09/2026\n1:00PM-2:00PM | Otro día';
+      paste(existing);
+      await user.click(screen.getByRole('button', { name: 'Volver al texto' }));
+      await user.click(screen.getByRole('button', { name: 'Seguir en vista previa' }));
+      expect(textarea()).toHaveValue(existing);
+      expect(stored()).toHaveLength(1);
+
+      await user.click(screen.getByRole('button', { name: 'Volver al texto' }));
+      const dialog = screen.getByRole('alertdialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Volver al texto' }));
+      expect(textarea()).toHaveValue(`${existing}\n\n09/09/2026\n7:30AM-9:00AM | Actividad de prueba`);
+      await process(user);
+      expect(stored()).toHaveLength(2);
+    });
+  });
+
   describe('restaurar tras recargar', () => {
     it('restaura los borradores y el texto pendiente (ambos borradores) y avisa una vez', async () => {
       seedDrafts(makeDraft({ desc: 'Primero' }), makeDraft({ horaIni: '10:00', horaFin: '11:00', horas: '1', desc: 'Segundo' }));
