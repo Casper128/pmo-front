@@ -11,6 +11,7 @@ import {
 import { TimeRecordApiBodyBuilder } from './time-record-api-body.builder';
 import { TimeRecordValidationPolicy } from './time-record-validation.policy';
 import { WorkdayHoursPolicy } from './workday-hours.policy';
+import { importTextFields, importTextLines } from './import-text-format';
 
 export type ConfigurableTimeRecordField =
   | 'tipoActividad'
@@ -60,11 +61,7 @@ export class TimeRecordDomainService {
    *   -10:30AM | Descripción con inicio heredado de la línea anterior
    */
   parseText(texto: string): TimeRecord[] {
-    const lineas = texto
-      .replace(/;/g, '\n')
-      .trim()
-      .split('\n')
-      .filter((l) => l.trim());
+    const lineas = importTextLines(texto);
     const registros: TimeRecord[] = [];
     let fechaActual: string | null = null;
     let horaFinAnterior = '';
@@ -90,7 +87,7 @@ export class TimeRecordDomainService {
       const mins = this.validation.diffMinutes(horaIni, horaFin);
       if (mins <= 0 || mins > this.maxHoursPerRecord() * 60) continue;
       const horas = mins > 0 ? (mins / 60).toFixed(1) : '0';
-      const campos = resto.split('|').map((campo) => campo.trim());
+      const campos = importTextFields(resto);
       const desc = campos[0] || '';
       const funcional = campos[1] || '';
       const ricef = campos[2] || '';
@@ -113,11 +110,12 @@ export class TimeRecordDomainService {
   }
 
   validateImportText(texto: string): string[] {
-    const lineas = texto
-      .replace(/;/g, '\n')
-      .trim()
-      .split('\n')
-      .filter((l) => l.trim());
+    let lineas: string[];
+    try {
+      lineas = importTextLines(texto);
+    } catch {
+      return ['Cierra las comillas de la descripción antes de procesar.'];
+    }
     const errors: string[] = [];
     let fechaActual = '';
     let horaFinAnterior = '';
@@ -173,7 +171,13 @@ export class TimeRecordDomainService {
         errors.push(`Linea ${lineNumber}: la duracion debe ser mayor a 0`);
         return;
       }
-      const [desc] = resto.split('|').map((campo) => campo.trim());
+      let desc: string;
+      try {
+        [desc] = importTextFields(resto);
+      } catch {
+        errors.push(`Linea ${lineNumber}: revisa las comillas de la descripción`);
+        return;
+      }
       if (!desc) {
         errors.push(`Linea ${lineNumber}: agrega descripcion`);
         return;

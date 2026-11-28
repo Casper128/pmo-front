@@ -36,6 +36,13 @@ Para desarrollo local:
 
 `src/config/environment.ts` valida estas variables con zod y lanza un error claro si falta alguna obligatoria.
 
+## Volver los borradores al texto
+
+En la pantalla de importación, **Volver al texto** mueve los borradores al editor con sus fechas,
+horarios y descripciones. Se añade al texto existente y se guarda para recuperarlo tras recargar.
+Al procesarlo de nuevo se eligen las asignaciones y el tipo de hora; Funcional y RICEF se completan
+de nuevo. Las descripciones con separadores o saltos de línea se escriben entre comillas para conservarlas.
+
 ## Despliegue en Netlify
 
 `netlify.toml` (raíz) define build `npm run build`, publish `dist`, Node 24 y el redirect SPA `/* → /index.html` (200).
