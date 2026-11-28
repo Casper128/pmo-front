@@ -72,13 +72,17 @@ function templateCheck(
 }
 
 /** Registros del lote que se cruzan con un horario ya enviado el mismo día. */
-function overlapsWithSent({ records, ledger }: SendValidationInput): string[] {
+function overlapsWithSent({ records, ledger, domain }: SendValidationInput): string[] {
   if (!ledger) return [];
   const clock = (minutes: number) =>
     `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
   return records.flatMap((record, index) => {
+    // Fábrica puede coincidir con otros registros sin bloquear el envío.
+    if (domain.isFactoryHour(record.tipoHora)) return [];
     const interval = { startMin: minutesOf(record.horaIni), endMin: minutesOf(record.horaFin) };
-    const other = ledger.get(record.fecha)?.sentIntervals.find((sent) => intervalsOverlap(interval, sent));
+    const other = ledger.get(record.fecha)?.sentIntervals.find(
+      (sent) => !domain.isFactoryHour(sent.tipoHora || 'Laboral') && intervalsOverlap(interval, sent),
+    );
     return other
       ? [
           `#${index + 1} ${formatFullDate(record.fecha)} ${record.horaIni}-${record.horaFin} con ${clock(other.startMin)}-${clock(other.endMin)}`,

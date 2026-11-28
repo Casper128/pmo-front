@@ -86,6 +86,26 @@ describe('validateBeforeSend', () => {
     expect(validateBeforeSend(input({ records, ledger })).status).toBe('ok');
   });
 
+  it.each(['Fábrica', 'Fabrica', 'Fabricas'])('permite %s en los mismos horarios laborales ya enviados', (tipoHora) => {
+    const records = [
+      makeDraft({ fecha: '2026-11-03', tipoHora, horaIni: '07:30', horaFin: '12:30', horas: '5' }),
+      makeDraft({ fecha: '2026-11-03', tipoHora, horaIni: '13:30', horaFin: '17:00', horas: '3.5' }),
+    ];
+    const ledger = buildDayLedger([
+      { id: 'RH-1', dayKey: '2026-11-03', tipoHora: 'Laboral', interval: { startMin: 450, endMin: 750 }, computableHours: 5 },
+      { id: 'RH-2', dayKey: '2026-11-03', tipoHora: 'Laboral', interval: { startMin: 810, endMin: 1020 }, computableHours: 3.5 },
+    ], records, countable);
+    expect(validateBeforeSend(input({ records, ledger })).status).toBe('ok');
+  });
+
+  it('permite Laboral cuando el horario coincidente ya enviado es de Fábrica', () => {
+    const records = [makeDraft({ horaIni: '07:30', horaFin: '09:00', horas: '1.5' })];
+    const ledger = buildDayLedger([
+      { id: 'RH-1', dayKey: '2026-09-09', tipoHora: 'Fábrica', interval: { startMin: 450, endMin: 540 }, computableHours: 0 },
+    ], records, countable);
+    expect(validateBeforeSend(input({ records, ledger })).status).toBe('ok');
+  });
+
   it('el exceso de jornada con lo ya enviado pide confirmar y con confirmación pasa', () => {
     const records = [makeDraft({ horaIni: '07:00', horaFin: '14:00', horas: '7' })];
     const ledger = buildDayLedger(

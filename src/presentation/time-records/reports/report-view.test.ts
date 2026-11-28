@@ -35,6 +35,7 @@ describe('toReportView', () => {
     expect(toReportView(report(), isCountable)).toEqual({
       id: 'RH-1',
       dayKey: '2026-09-09',
+      tipoHora: 'Laboral',
       interval: { startMin: 450, endMin: 540 },
       computableHours: 1.5,
     });
@@ -64,8 +65,8 @@ describe('buildDayLedger', () => {
       sentHours: 1.5,
       draftHours: 2,
       sentIntervals: [
-        { startMin: 450, endMin: 540 },
-        { startMin: 450, endMin: 540 },
+        { startMin: 450, endMin: 540, tipoHora: 'Laboral' },
+        { startMin: 450, endMin: 540, tipoHora: 'Fábrica' },
       ],
     });
     expect(ledger.get('2026-09-10')).toMatchObject({ sentHours: 0, draftHours: 1 });
